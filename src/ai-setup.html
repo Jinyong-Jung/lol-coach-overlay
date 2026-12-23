@@ -14,7 +14,7 @@
 <div id="app">
 
   <div id="header">
-    <span id="title">AI coaching</span>
+    <span id="title" data-i18n="aisetup.title">AI coaching</span>
     <button id="close-btn">✕</button>
   </div>
 
@@ -22,44 +22,44 @@
 
     <!-- Provider Selector Tabs -->
     <div id="provider-selector">
-      <button class="provider-tab active" id="tab-gemini"><b>Gemini</b><span>Google · free · recommended</span></button>
-      <button class="provider-tab" id="tab-anthropic"><b>Claude</b><span>Anthropic · paid</span></button>
+      <button class="provider-tab active" id="tab-gemini"><b>Gemini</b><span data-i18n="aisetup.geminiSub">Google · free · recommended</span></button>
+      <button class="provider-tab" id="tab-anthropic"><b>Claude</b><span data-i18n="aisetup.claudeSub">Anthropic · paid</span></button>
     </div>
 
     <!-- Status -->
     <div id="status-bar">
       <span id="status-dot">●</span>
-      <span id="status-text">Checking...</span>
+      <span id="status-text" data-i18n="common.checking">Checking...</span>
     </div>
 
     <!-- Feature comparison -->
     <div id="features">
       <div class="feature-col">
-        <div class="col-header free">Always free</div>
-        <div class="feature-row"><span class="check free">✓</span> Objective timers (Drake · Baron · Herald)</div>
-        <div class="feature-row"><span class="check free">✓</span> Jungler tracking & missing laner alerts</div>
-        <div class="feature-row"><span class="check free">✓</span> CS delta & gold diff tracking</div>
-        <div class="feature-row"><span class="check free">✓</span> Power spike alerts (Level 6 / 11 / 16)</div>
-        <div class="feature-row"><span class="check free">✓</span> Push window & enemy death alerts</div>
-        <div class="feature-row"><span class="check free">✓</span> Full game history & battle log</div>
+        <div class="col-header free" data-i18n="aisetup.alwaysFree">Always free</div>
+        <div class="feature-row" data-i18n="aisetup.featureTimers"><span class="check free">✓</span> Objective timers (Drake · Baron · Herald)</div>
+        <div class="feature-row" data-i18n="aisetup.featureJg"><span class="check free">✓</span> Jungler tracking & missing laner alerts</div>
+        <div class="feature-row" data-i18n="aisetup.featureCs"><span class="check free">✓</span> CS delta & gold diff tracking</div>
+        <div class="feature-row" data-i18n="aisetup.featureSpike"><span class="check free">✓</span> Power spike alerts (Level 6 / 11 / 16)</div>
+        <div class="feature-row" data-i18n="aisetup.featurePush"><span class="check free">✓</span> Push window & enemy death alerts</div>
+        <div class="feature-row" data-i18n="aisetup.featureHistory"><span class="check free">✓</span> Full game history & battle log</div>
       </div>
 
       <div class="col-sep"></div>
 
       <div class="feature-col">
-        <div class="col-header ai">With an AI key</div>
-        <div class="feature-row"><span class="check ai">✦</span> Game plan generated at match start</div>
-        <div class="feature-row"><span class="check ai">✦</span> Live coaching tips every 45 seconds</div>
-        <div class="feature-row"><span class="check ai">✦</span> Champion picks during champ select</div>
-        <div class="feature-row"><span class="check ai">✦</span> Post-game performance breakdown</div>
-        <div class="feature-row"><span class="check ai">✦</span> Coaching tuned to your own habits</div>
-        <div class="feature-row"><span class="check ai">✦</span> Death coaching & respawn plan</div>
+        <div class="col-header ai" data-i18n="aisetup.withAiKey">With an AI key</div>
+        <div class="feature-row" data-i18n="aisetup.featurePlan"><span class="check ai">✦</span> Game plan generated at match start</div>
+        <div class="feature-row" data-i18n="aisetup.featureLive"><span class="check ai">✦</span> Live coaching tips every 45 seconds</div>
+        <div class="feature-row" data-i18n="aisetup.featurePicks"><span class="check ai">✦</span> Champion picks during champ select</div>
+        <div class="feature-row" data-i18n="aisetup.featurePostgame"><span class="check ai">✦</span> Post-game performance breakdown</div>
+        <div class="feature-row" data-i18n="aisetup.featureHabits"><span class="check ai">✦</span> Coaching tuned to your own habits</div>
+        <div class="feature-row" data-i18n="aisetup.featureDeath"><span class="check ai">✦</span> Death coaching & respawn plan</div>
       </div>
     </div>
 
     <!-- How to get key (Anthropic) -->
     <div id="how-to-anthropic" class="how-to-section">
-      <div class="how-to-title">How to get a Claude API key</div>
+      <div class="how-to-title" data-i18n="aisetup.howClaude">How to get a Claude API key</div>
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div>Go to <span class="link" data-url="https://console.anthropic.com">console.anthropic.com</span> and create a free account</div></div>
         <div class="step"><span class="step-n">2</span><div>Click <strong>API Keys</strong> in the left sidebar → <strong>Create Key</strong></div></div>
@@ -70,7 +70,7 @@
 
     <!-- How to get key (Gemini) -->
     <div id="how-to-gemini" class="how-to-section hidden">
-      <div class="how-to-title">How to get a free Gemini API key</div>
+      <div class="how-to-title" data-i18n="aisetup.howGemini">How to get a free Gemini API key</div>
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div>Go to <span class="link" data-url="https://aistudio.google.com">aistudio.google.com</span> and sign in with Google</div></div>
         <div class="step"><span class="step-n">2</span><div>Click <strong>Get API Key</strong> at the top left → <strong>Create API Key</strong></div></div>
@@ -87,16 +87,16 @@
     <div id="key-section">
       <div id="key-label"></div>
       <div id="key-row">
-        <input id="key-input" type="password" placeholder="Paste key here" autocomplete="off" spellcheck="false">
-        <button id="save-btn">Save</button>
+        <input id="key-input" type="password" placeholder="Paste key here" data-i18n-placeholder="aisetup.pasteKey" autocomplete="off" spellcheck="false">
+        <button id="save-btn" data-i18n="common.save">Save</button>
       </div>
-      <button id="activate-btn" class="hidden">Use this provider</button>
+      <button id="activate-btn" class="hidden" data-i18n="aisetup.useProvider">Use this provider</button>
       <div id="save-feedback" class="hidden"></div>
     </div>
 
     <!-- Riot Scout (optional, separate from AI provider) -->
     <div id="riot-section" class="scout-paused"> <!-- hidden: re-enable with SCOUT_ENABLED in main.js once a Riot Production key exists -->
-      <div class="how-to-title">Opponent scan (optional, Riot API key)</div>
+      <div class="how-to-title" data-i18n="aisetup.opponentScan">Opponent scan (optional, Riot API key)</div>
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div>Go to <span class="link" data-url="https://developer.riotgames.com">developer.riotgames.com</span> and sign in with your Riot account</div></div>
         <div class="step"><span class="step-n">2</span><div>Copy your <strong>Development API Key</strong> from the dashboard (expires every 24h — apply for a Production key later for permanent use)</div></div>
@@ -107,7 +107,7 @@
       </div>
       <div id="riot-status-bar">
         <span id="riot-status-dot">●</span>
-        <span id="riot-status-text">Checking...</span>
+        <span id="riot-status-text" data-i18n="common.checking">Checking...</span>
       </div>
       <div id="riot-key-row">
         <select id="riot-region-select">
@@ -116,14 +116,15 @@
           <option value="asia">Asia (KR/JP)</option>
           <option value="sea">SEA (OCE/PH/SG/TH/TW/VN)</option>
         </select>
-        <input id="riot-key-input" type="password" placeholder="Paste Riot API key here" autocomplete="off" spellcheck="false">
-        <button id="riot-save-btn">Save</button>
+        <input id="riot-key-input" type="password" placeholder="Paste Riot API key here" data-i18n-placeholder="aisetup.pasteRiotKey" autocomplete="off" spellcheck="false">
+        <button id="riot-save-btn" data-i18n="common.save">Save</button>
       </div>
       <div id="riot-save-feedback" class="hidden"></div>
     </div>
 
   </div>
 </div>
+<script src="services/uiLang.js"></script>
 <script src="ai-setup.js"></script>
 </body>
 </html>

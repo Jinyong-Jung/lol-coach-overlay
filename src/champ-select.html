@@ -14,42 +14,43 @@
 <div id="app">
 
   <div id="header">
-    <span id="role-label">Champ select</span>
+    <span id="role-label" data-i18n="champselect.title">Champ select</span>
     <span id="ban-idea" class="hidden"></span>
     <span id="bans-label"></span>
   </div>
 
   <div id="teams">
     <div id="ally-team" class="team-col">
-      <div class="team-header">Allies</div>
+      <div class="team-header" data-i18n="champselect.allies">Allies</div>
       <div id="ally-list"></div>
     </div>
     <div id="divider"></div>
     <div id="enemy-team" class="team-col">
-      <div class="team-header">Enemies</div>
+      <div class="team-header" data-i18n="champselect.enemies">Enemies</div>
       <div id="enemy-list"></div>
     </div>
   </div>
 
   <div id="pool-bar">
-    <span id="pool-label">Auto pool</span>
+    <span id="pool-label" data-i18n="champselect.autoPool">Auto pool</span>
     <div id="pool-chips"></div>
-    <input id="pool-input" type="text" list="champ-datalist" placeholder="+ Pin champ" maxlength="24" autocomplete="off">
+    <input id="pool-input" type="text" list="champ-datalist" placeholder="+ Pin champ" data-i18n-placeholder="champselect.pinPlaceholder" maxlength="24" autocomplete="off">
     <datalist id="champ-datalist"></datalist>
-    <label id="pool-toggle-wrap" title="Prioritize your comfort pool in AI recommendations">
+    <label id="pool-toggle-wrap" data-i18n-title="champselect.prioritizeTitle" title="Prioritize your comfort pool in AI recommendations">
       <input type="checkbox" id="pool-prioritize" checked>
-      <span>Prioritize</span>
+      <span data-i18n="champselect.prioritize">Prioritize</span>
     </label>
     <span id="off-pool-warn" class="hidden"></span>
   </div>
 
   <div id="ai-section">
-    <div id="ai-label">AI recommends</div>
-    <div id="ai-content">Waiting for picks...</div>
+    <div id="ai-label" data-i18n="champselect.aiRecommends">AI recommends</div>
+    <div id="ai-content" data-i18n="champselect.waitingPicks">Waiting for picks...</div>
     <div id="ai-cards"></div>
   </div>
 
 </div>
+<script src="services/uiLang.js"></script>
 <script src="champ-select.js"></script>
 </body>
 </html>

@@ -1,4 +1,12 @@
 const $ = (id) => document.getElementById(id)
+let lastDashboardData = null
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.dashboard.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.dashboard.onUiLang?.(l => { uiLang = l; applyUiLang(); if (lastDashboardData) renderDashboard(lastDashboardData) })
+window.dashboard.onData(renderDashboard)
+
 
 document.getElementById('btn-close').addEventListener('click', () => window.dashboard.close())
 
@@ -11,7 +19,8 @@ function escapeHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-window.dashboard.onData((data) => {
+function renderDashboard(data) {
+  lastDashboardData = data
   const waitingEl = $('waiting-msg')
   const contentEl = $('content')
 
@@ -23,7 +32,7 @@ window.dashboard.onData((data) => {
   waitingEl.classList.add('hidden')
   contentEl.classList.remove('hidden')
 
-  $('jg-text').textContent = data.jgLine || 'detecting…'
+  $('jg-text').textContent = data.jgLine || uiT('dashboard.detecting')
   $('jg-text').style.color = data.jgColor || ''
 
   $('cs-text').textContent = data.csText || '—'
@@ -43,7 +52,7 @@ window.dashboard.onData((data) => {
 
   const drillCard = $('drill-card')
   if (drillCard && data.activeDrill?.title) {
-    $('drill-text').textContent = `Drill: ${data.activeDrill.title}`
+    $('drill-text').textContent = uiT('dashboard.drill', { title: data.activeDrill.title })
     drillCard.classList.remove('hidden')
   } else if (drillCard) {
     drillCard.classList.add('hidden')
@@ -73,7 +82,7 @@ window.dashboard.onData((data) => {
   const riskCard = $('risk-card')
   if (riskCard && data.risk) {
     const g = $('risk-grade')
-    g.textContent = data.risk.dead ? 'DEAD' : `${data.risk.grade} ${data.risk.score}`
+    g.textContent = data.risk.dead ? uiT('bar.riskDead') : `${uiT({ SAFE: 'bar.riskSafe', CAREFUL: 'bar.riskCareful', DANGER: 'bar.riskDanger' }[String(data.risk.grade).toUpperCase()] || 'bar.riskSafe')} ${data.risk.score}`
     g.className = `risk-${data.risk.grade.toLowerCase()}`
     $('risk-reasons').textContent = (data.risk.reasons || []).join(' · ')
     riskCard.classList.remove('hidden')
@@ -91,13 +100,13 @@ window.dashboard.onData((data) => {
   const stale = threats.filter((t) => t.stale)
   if (distCard) {
     if (inRange.length) {
-      $('distance-text').textContent = '⚠ ' + inRange.map((t) => `${t.champion} in range (${t.distance}u, keep ${t.safeDistance}u+)`).join(' · ')
+      $('distance-text').textContent = inRange.map((t) => uiT('dashboard.distanceInRange', { champ: t.champion, dist: t.distance, safe: t.safeDistance })).join(' · ')
       distCard.classList.remove('hidden')
     } else if (live.length) {
-      $('distance-text').textContent = `Nearest: ${live[0].champion} ${live[0].distance}u${stale.length ? ` · last seen: ${stale.map((t) => `${t.champion} (${t.ageSec}s ago)`).join(', ')}` : ''}`
+      $('distance-text').textContent = uiT('dashboard.distanceNearest', { champ: live[0].champion, dist: live[0].distance, stale: stale.length ? uiT('dashboard.distanceStalePart', { list: stale.map((t) => uiT('dashboard.distanceStaleEntry', { champ: t.champion, age: t.ageSec })).join(', ') }) : '' })
       distCard.classList.remove('hidden')
     } else if (stale.length) {
-      $('distance-text').textContent = `Last seen: ${stale.map((t) => `${t.champion} (${t.ageSec}s ago)`).join(', ')} — positions not reported`
+      $('distance-text').textContent = uiT('dashboard.distanceLastSeen', { list: stale.map((t) => uiT('dashboard.distanceStaleEntry', { champ: t.champion, age: t.ageSec })).join(', ') })
       distCard.classList.remove('hidden')
     } else {
       distCard.classList.add('hidden')
@@ -108,9 +117,9 @@ window.dashboard.onData((data) => {
   const jungleCard = $('jungle-card')
   if (jungleCard && data.jungle?.estimate) {
     const j = data.jungle
-    const zones = (j.zones || []).map((z) => `${z.label} (${z.basis})`).join(', ') || 'no zone estimate'
+    const zones = (j.zones || []).map((z) => uiT('dashboard.jungleZone', { label: z.label, basis: z.basis })).join(', ') || uiT('dashboard.jungleNoZone')
     const due = (j.camps || []).filter((c) => c.dueSoon).map((c) => c.label)
-    $('jungle-text').textContent = `ESTIMATE — ${j.label} · likely: ${zones}${due.length ? ` · camps due soon: ${due.join(', ')}` : ''} (schedule only, not observed)`
+    $('jungle-text').textContent = uiT('dashboard.jungleEstimate', { label: j.label, zones, due: due.length ? uiT('dashboard.jungleCampsDue', { list: due.join(', ') }) : '' })
     jungleCard.classList.remove('hidden')
   } else if (jungleCard) {
     jungleCard.classList.add('hidden')
@@ -136,4 +145,4 @@ window.dashboard.onData((data) => {
       <span class="feed-time">${fmtClock(a.time)}</span>
       <span class="feed-msg">${escapeHtml(a.msg)}</span>
     </div>`).join('')
-})
+}

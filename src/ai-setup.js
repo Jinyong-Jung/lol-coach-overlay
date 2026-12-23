@@ -10,6 +10,12 @@ const closeBtn    = document.getElementById('close-btn')
 const activateBtn = document.getElementById('activate-btn')
 
 const tabAnthropic = document.getElementById('tab-anthropic')
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.aiSetup.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.aiSetup.onUiLang?.(l => { uiLang = l; applyUiLang(); updateUI(); initRiotSection() })
+
 const tabGemini    = document.getElementById('tab-gemini')
 const howToAnthropic = document.getElementById('how-to-anthropic')
 const howToGemini    = document.getElementById('how-to-gemini')
@@ -71,30 +77,30 @@ function updateUI() {
     if (tabHasKey) {
       statusBar.className = `enabled ${activeTab}`
       statusDot.textContent = '●'
-      statusText.textContent = `${activeTab === 'gemini' ? 'Gemini' : 'Claude'} is active`
-      keyLabel.textContent = 'Key verified & saved. AI coaching is running.'
-      keyInput.placeholder = 'Paste new key to update'
+      statusText.textContent = uiT('aisetup.isActive', { name: activeTab === 'gemini' ? 'Gemini' : 'Claude' })
+      keyLabel.textContent = uiT('aisetup.keyVerified')
+      keyInput.placeholder = uiT('aisetup.pasteNewKey')
     } else {
       // Configured as active provider but key was deleted/not set
       statusBar.className = 'disabled'
       statusDot.textContent = '●'
-      statusText.textContent = 'AI coaching is off'
-      keyLabel.textContent = 'No API key set.'
-      keyInput.placeholder = 'Paste key here'
+      statusText.textContent = uiT('aisetup.statusOff')
+      keyLabel.textContent = uiT('aisetup.noKeySet')
+      keyInput.placeholder = uiT('aisetup.pasteKey')
     }
     activateBtn.classList.add('hidden')
   } else {
     // This tab is inactive (the other provider is running)
     statusBar.className = 'disabled'
     statusDot.textContent = '●'
-    statusText.textContent = `${activeTab === 'gemini' ? 'Gemini' : 'Claude'} is not active`
+    statusText.textContent = uiT('aisetup.isNotActive', { name: activeTab === 'gemini' ? 'Gemini' : 'Claude' })
     
     if (tabHasKey) {
-      keyLabel.textContent = `API Key is saved, but ${aiProvider === 'gemini' ? 'Gemini' : 'Claude'} is currently active.`
+      keyLabel.textContent = uiT('aisetup.keySavedBut', { active: aiProvider === 'gemini' ? 'Gemini' : 'Claude' })
       activateBtn.classList.remove('hidden')
       keyInput.placeholder = 'Paste new key to update'
     } else {
-      keyLabel.textContent = 'No API key saved.'
+      keyLabel.textContent = uiT('aisetup.noKeySaved')
       activateBtn.classList.add('hidden')
       keyInput.placeholder = 'Paste key here'
     }
@@ -109,10 +115,10 @@ activateBtn.addEventListener('click', async () => {
   
   if (res && res.success) {
     aiProvider = activeTab
-    showFeedback(`${activeTab === 'gemini' ? 'Gemini' : 'Claude'} is now your active AI coach!`, 'success')
+    showFeedback(uiT('aisetup.nowActive', { name: activeTab === 'gemini' ? 'Gemini' : 'Claude' }), 'success')
     updateUI()
   } else {
-    showFeedback(res?.error || 'Failed to switch provider', 'error')
+    showFeedback(res?.error || uiT('aisetup.failedSwitch'), 'error')
   }
 })
 
@@ -120,19 +126,19 @@ activateBtn.addEventListener('click', async () => {
 saveBtn.addEventListener('click', async () => {
   const key = keyInput.value.trim()
   if (!key) {
-    showFeedback('Enter your API key first', 'error')
+    showFeedback(uiT('aisetup.enterKeyFirst'), 'error')
     keyInput.classList.add('error')
     return
   }
   
   // Custom validation per provider
   if (activeTab === 'anthropic' && !key.startsWith('sk-ant-')) {
-    showFeedback('Invalid key — must start with sk-ant-', 'error')
+    showFeedback(uiT('aisetup.invalidSkAnt'), 'error')
     keyInput.classList.add('error')
     return
   }
   if (activeTab === 'gemini' && key.startsWith('sk-ant-')) {
-    showFeedback('This looks like a Claude key. Please paste a Gemini key.', 'error')
+    showFeedback(uiT('aisetup.looksClaude'), 'error')
     keyInput.classList.add('error')
     return
   }
@@ -144,7 +150,7 @@ saveBtn.addEventListener('click', async () => {
   saveBtn.textContent = 'Save'
 
   if (res && res.success) {
-    showFeedback('Key verified and saved! AI coaching is active.', 'success')
+    showFeedback(uiT('aisetup.keyVerifiedActive'), 'success')
     if (activeTab === 'gemini') {
       hasGeminiKey = true
     } else {
@@ -153,8 +159,8 @@ saveBtn.addEventListener('click', async () => {
     aiProvider = activeTab
     updateUI()
   } else {
-    const errMsg = res && res.error ? res.error : 'Failed to save key — try again'
-    showFeedback(`Error: ${errMsg}`, 'error')
+    const errMsg = res && res.error ? res.error : uiT('aisetup.failedSave')
+    showFeedback(uiT('aisetup.error', { msg: errMsg }), 'error')
     keyInput.classList.add('error')
   }
 })
@@ -188,19 +194,19 @@ async function initRiotSection() {
   riotRegionSelect.value = status.riotRegion || 'americas'
   if (status.hasRiotKey) {
     riotStatusBar.className = 'enabled'
-    riotStatusText.textContent = 'Opponent scan is on'
-    riotKeyInput.placeholder = 'Paste new key to update'
+    riotStatusText.textContent = uiT('aisetup.opponentScanOn')
+    riotKeyInput.placeholder = uiT('aisetup.pasteNewKey')
   } else {
     riotStatusBar.className = 'disabled'
-    riotStatusText.textContent = 'Not set up'
-    riotKeyInput.placeholder = 'Paste Riot API key here'
+    riotStatusText.textContent = uiT('aisetup.notSetUp')
+    riotKeyInput.placeholder = uiT('aisetup.pasteRiotKey')
   }
 }
 
 riotSaveBtn.addEventListener('click', async () => {
   const key = riotKeyInput.value.trim()
   if (!key) {
-    showRiotFeedback('Enter your Riot API key first', 'error')
+    showRiotFeedback(uiT('aisetup.enterRiotKey'), 'error')
     return
   }
   riotSaveBtn.disabled = true
@@ -210,11 +216,11 @@ riotSaveBtn.addEventListener('click', async () => {
   riotSaveBtn.textContent = 'Save'
 
   if (res && res.success) {
-    showRiotFeedback('Key verified and saved! Opponent scan is active.', 'success')
+    showRiotFeedback(uiT('aisetup.riotVerified'), 'success')
     riotKeyInput.value = ''
     initRiotSection()
   } else {
-    showRiotFeedback(`Error: ${res?.error || 'Failed to save key'}`, 'error')
+    showRiotFeedback(uiT('aisetup.error', { msg: res?.error || uiT('aisetup.failedSave') }), 'error')
   }
 })
 

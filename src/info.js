@@ -1,4 +1,9 @@
 const $ = (id) => document.getElementById(id)
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.infoWindow.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.infoWindow.onUiLang?.(l => { uiLang = l; applyUiLang(); if (typeof curLang !== 'undefined') { curLang = l; fillLangUI() } })
 
 // Close window
 $('close-btn').addEventListener('click', () => {
@@ -31,18 +36,18 @@ function applyPrefs(prefs) {
   const chimeBtn = $('toggle-chime')
   const quietBtn = $('toggle-quiet')
   if (chimeBtn) {
-    chimeBtn.textContent = prefs.minimapChime ? 'ON' : 'OFF'
+    chimeBtn.textContent = prefs.minimapChime ? uiT('common.on') : uiT('common.off')
     chimeBtn.classList.toggle('active', !!prefs.minimapChime)
   }
   if (quietBtn) {
-    quietBtn.textContent = prefs.quietClimbMode ? 'ON' : 'OFF'
+    quietBtn.textContent = prefs.quietClimbMode ? uiT('common.on') : uiT('common.off')
     quietBtn.classList.toggle('active', !!prefs.quietClimbMode)
   }
 }
 
 const setToggle = (id, on) => {
   const el = $(id); if (!el) return
-  el.textContent = on ? 'ON' : 'OFF'
+  el.textContent = on ? uiT('common.on') : uiT('common.off')
   el.classList.toggle('active', !!on)
 }
 const applyPrefsBase = applyPrefs
@@ -54,7 +59,7 @@ applyPrefs = function (prefs) {
   setToggle('toggle-autohide', prefs.autoHideMenu !== false)
   for (const n of ['full', 'minimal', 'voice']) $('preset-' + n)?.classList.toggle('active', prefs.barPreset === n)
   if (prefs.voice) syncVoiceUI(prefs.voice)
-  if (typeof prefs.coachLanguage === 'string') { curLang = prefs.coachLanguage; fillLangUI() }
+  if (typeof prefs.coachLanguage === 'string') { curLang = prefs.coachLanguage; uiLang = prefs.coachLanguage; applyUiLang(); fillLangUI() }
   if (Number.isFinite(prefs.barOpacity) && !opacityDragging) syncOpacityUI(prefs.barOpacity)
   for (const k of ['jg', 'cs', 'drake', 'coach']) {
     const on = prefs.barParts?.[k] !== false, el = $('part-' + k)
@@ -103,11 +108,11 @@ function fillLangUI() {
   $('voice-row').hidden = !voices.length
   $('voice-missing').hidden = voices.length > 0
   if (!voices.length) {
-    $('voice-missing-text').textContent = `No ${LANG_LABELS[curLang].split(' · ').pop()} voice on this PC, so the coach shows its text without reading it. Add one in Windows Settings › Time & language › Speech › Add voices, then restart Rift SensAI.`
+    $('voice-missing-text').textContent = uiT('settings.voiceMissing', { lang: LANG_LABELS[curLang].split(' · ').pop() })
   }
   const vs = $('voice-select')
   if (vs && voices.length) {
-    vs.innerHTML = '<option value="">Auto</option>' +
+    vs.innerHTML = `<option value="">${uiT('settings.voiceAuto')}</option>` +
       voices.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name}</option>`).join('')
     const cur = curVoice[voiceKey()]
     vs.value = voices.some(v => v.name === cur) ? cur : ''
@@ -165,7 +170,7 @@ function applyIntelStats(st) {
   }
   const desc = $('learning-desc')
   if (desc && Number.isFinite(st.known)) {
-    desc.textContent = `Tips that explain why, plus a goal per game. Auto = champions you've played under 3 times · knows ${st.known} champion${st.known === 1 ? '' : 's'} so far`
+    desc.textContent = st.known ? uiT('settings.learningDescKnown', { known: st.known, plural: st.known === 1 ? '' : 's' }) : uiT('settings.learningDesc')
   }
 }
 $('toggle-learning')?.addEventListener('click', async () => applyIntelStats(await window.infoWindow.cycleLearningMode()))

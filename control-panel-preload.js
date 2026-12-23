@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('ctrl', {
   getState:           ()      => ipcRenderer.invoke('get-overlay-state'),
+  getUiLang: () => ipcRenderer.invoke('get-ui-lang'),
+  onUiLang: (cb) => ipcRenderer.on('ui-lang', (_, l) => cb(l)),
   ttsToggle:          ()      => ipcRenderer.invoke('tts-toggle'),
   toggleMinimapChime: ()      => ipcRenderer.invoke('toggle-minimap-chime'),
   toggleQuietClimb:   ()      => ipcRenderer.invoke('toggle-quiet-climb'),

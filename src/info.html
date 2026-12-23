@@ -14,15 +14,15 @@
 <div id="app">
 
   <div id="header">
-    <span id="title">Settings</span>
-    <button id="close-btn" title="Close">✕</button>
+    <span id="title" data-i18n="common.settings">Settings</span>
+    <button id="close-btn" data-i18n-title="common.close" title="Close">✕</button>
   </div>
 
   <div id="tabs" role="tablist">
-    <button class="tab active" role="tab" data-tab="coach">Coach</button>
-    <button class="tab" role="tab" data-tab="bar">Bar</button>
-    <button class="tab" role="tab" data-tab="voice">Language &amp; Voice</button>
-    <button class="tab" role="tab" data-tab="about">About</button>
+    <button class="tab active" role="tab" data-tab="coach" data-i18n="settings.tabCoach">Coach</button>
+    <button class="tab" role="tab" data-tab="bar" data-i18n="settings.tabBar">Bar</button>
+    <button class="tab" role="tab" data-tab="voice" data-i18n="settings.tabVoice">Language &amp; Voice</button>
+    <button class="tab" role="tab" data-tab="about" data-i18n="settings.tabAbout">About</button>
   </div>
 
   <div id="content">
@@ -30,32 +30,32 @@
     <section class="panel" data-panel="coach" role="tabpanel">
       <div class="mode-row">
         <div class="mode-info">
-          <span class="mode-name">Loud coach</span>
-          <span class="mode-desc">Big on-screen callouts, spoken: Dragon/Baron in 60, fight-or-wait verdict on respawn, side waves, champion warnings</span>
+          <span class="mode-name" data-i18n="settings.loudCoach">Loud coach</span>
+          <span class="mode-desc" data-i18n="settings.loudDesc">Big on-screen callouts, spoken: Dragon/Baron in 60, fight-or-wait verdict on respawn, side waves, champion warnings</span>
         </div>
         <button id="toggle-loud" class="ui-toggle mode-toggle">OFF</button>
       </div>
       <div class="mode-row">
         <div class="mode-info">
-          <span class="mode-name">Quiet climb mode</span>
-          <span class="mode-desc">Timers &amp; facts only in-game; silences live AI chatter</span>
+          <span class="mode-name" data-i18n="settings.quiet">Quiet climb mode</span>
+          <span class="mode-desc" data-i18n="settings.quietDesc">Timers &amp; facts only in-game; silences live AI chatter</span>
         </div>
         <button id="toggle-quiet" class="ui-toggle mode-toggle">OFF</button>
       </div>
       <div class="mode-row">
         <div class="mode-info">
-          <span class="mode-name">Learning mode</span>
-          <span class="mode-desc" id="learning-desc">Tips that explain why, plus a goal per game. Auto = champions you've played under 3 times</span>
+          <span class="mode-name" data-i18n="settings.learning">Learning mode</span>
+          <span class="mode-desc" id="learning-desc" data-i18n="settings.learningDesc">Tips that explain why, plus a goal per game. Auto = champions you've played under 3 times</span>
         </div>
         <button id="toggle-learning" class="ui-toggle mode-toggle active" title="Auto → On → Off">AUTO</button>
       </div>
       <div class="mode-row">
         <div class="mode-info">
-          <span class="mode-name">Minimap glance chime</span>
-          <span class="mode-desc">Soft ping every 14s in lane (1:30–15:00)</span>
+          <span class="mode-name" data-i18n="settings.chime">Minimap glance chime</span>
+          <span class="mode-desc" data-i18n="settings.chimeDesc">Soft ping every 14s in lane (1:30–15:00)</span>
         </div>
         <div class="mode-actions">
-          <button id="test-chime" class="mode-test" title="Play preview chime">▶</button>
+          <button id="test-chime" class="mode-test" data-i18n-title="settings.playPreview" title="Play preview chime">▶</button>
           <button id="toggle-chime" class="ui-toggle mode-toggle active">ON</button>
         </div>
       </div>
@@ -63,35 +63,35 @@
 
     <section class="panel" data-panel="bar" role="tabpanel" hidden>
       <div class="preset-row">
-        <button id="preset-full" class="preset-btn" title="Everything on the bar">Full</button>
-        <button id="preset-minimal" class="preset-btn" title="Jungler + CS only">Minimal</button>
-        <button id="preset-voice" class="preset-btn" title="Tiny bar, voice does the talking">Voice only</button>
+        <button id="preset-full" class="preset-btn" data-i18n-title="settings.presetFullTitle" title="Everything on the bar" data-i18n="settings.presetFull">Full</button>
+        <button id="preset-minimal" class="preset-btn" data-i18n-title="settings.presetMinimalTitle" title="Jungler + CS only" data-i18n="settings.presetMinimal">Minimal</button>
+        <button id="preset-voice" class="preset-btn" data-i18n-title="settings.presetVoiceTitle" title="Tiny bar, voice does the talking" data-i18n="settings.presetVoice">Voice only</button>
       </div>
       <div class="mode-row parts-row">
-        <span class="mode-name">Show on bar</span>
+        <span class="mode-name" data-i18n="settings.showOnBar">Show on bar</span>
         <div class="parts-grid">
-          <button id="part-jg" class="part-chip active" title="Where the enemy jungler was last seen">Jungler</button>
-          <button id="part-cs" class="part-chip active" title="CS and gold difference vs your lane opponent">CS / gold</button>
-          <button id="part-drake" class="part-chip active" title="Dragon count and objective timers. Turn off if you use League's own timers">Dragon &amp; timers</button>
-          <button id="part-coach" class="part-chip active" title="Coaching text. Off = voice only, tiny bar">Coaching text</button>
+          <button id="part-jg" class="part-chip active" data-i18n-title="settings.partJgTitle" title="Where the enemy jungler was last seen" data-i18n="settings.partJg">Jungler</button>
+          <button id="part-cs" class="part-chip active" data-i18n-title="settings.partCsTitle" title="CS and gold difference vs your lane opponent" data-i18n="settings.partCs">CS / gold</button>
+          <button id="part-drake" class="part-chip active" data-i18n-title="settings.partDrakeTitle" title="Dragon count and objective timers. Turn off if you use League's own timers" data-i18n="settings.partDrake">Dragon &amp; timers</button>
+          <button id="part-coach" class="part-chip active" data-i18n-title="settings.partCoachTitle" title="Coaching text. Off = voice only, tiny bar" data-i18n="settings.partCoach">Coaching text</button>
         </div>
       </div>
       <div class="mode-row slider-row">
-        <span class="mode-name">Opacity</span>
-        <input id="bar-opacity" type="range" min="20" max="100" step="5" value="100" title="How solid the bar looks over the game">
+        <span class="mode-name" data-i18n="settings.opacity">Opacity</span>
+        <input id="bar-opacity" type="range" min="20" max="100" step="5" value="100" data-i18n-title="settings.opacityTitle" title="How solid the bar looks over the game">
         <span id="bar-opacity-v" class="mode-desc">100%</span>
       </div>
       <div class="mode-row">
         <div class="mode-info">
-          <span class="mode-name">Click-through bar</span>
-          <span class="mode-desc">Clicks pass to the game; gold grip: drag to move, click to collapse</span>
+          <span class="mode-name" data-i18n="settings.clickThrough">Click-through bar</span>
+          <span class="mode-desc" data-i18n="settings.clickThroughDesc">Clicks pass to the game; gold grip: drag to move, click to collapse</span>
         </div>
         <button id="toggle-clickthrough" class="ui-toggle mode-toggle active">ON</button>
       </div>
       <div class="mode-row">
         <div class="mode-info">
-          <span class="mode-name">Auto-hide menu in game</span>
-          <span class="mode-desc">Folds the right-side menu away at game start, back after the game</span>
+          <span class="mode-name" data-i18n="settings.autoHide">Auto-hide menu in game</span>
+          <span class="mode-desc" data-i18n="settings.autoHideDesc">Folds the right-side menu away at game start, back after the game</span>
         </div>
         <button id="toggle-autohide" class="ui-toggle mode-toggle active">ON</button>
       </div>
@@ -100,21 +100,21 @@
     <section class="panel" data-panel="voice" role="tabpanel" hidden>
       <div class="mode-row">
         <div class="mode-info">
-          <span class="mode-name">Coach language</span>
-          <span class="mode-desc">Changes the AI coach's tips and everything the voice says. Menus and on-screen labels stay in English</span>
+          <span class="mode-name" data-i18n="settings.coachLanguage">Coach language</span>
+          <span class="mode-desc" data-i18n="settings.coachLanguageDesc">Changes the AI coach's tips and everything the voice says. Menus and on-screen labels stay in English</span>
         </div>
         <select id="lang-select" class="voice-select lang-select"></select>
       </div>
       <div class="mode-row" id="voice-row">
-        <div class="mode-info"><span class="mode-name">Voice type</span></div>
+        <div class="mode-info"><span class="mode-name" data-i18n="settings.voiceType">Voice type</span></div>
         <select id="voice-select" class="voice-select"></select>
-        <button id="voice-test" class="mode-test" title="Preview voice">▶</button>
+        <button id="voice-test" class="mode-test" data-i18n-title="settings.previewVoice" title="Preview voice">▶</button>
       </div>
       <div class="mode-row" id="voice-missing" hidden>
         <span class="mode-desc" id="voice-missing-text"></span>
       </div>
-      <div class="mode-row slider-row"><span class="mode-name">Speed</span><input id="voice-rate" type="range" min="0.7" max="1.6" step="0.05"><span id="voice-rate-v" class="mode-desc"></span></div>
-      <div class="mode-row slider-row"><span class="mode-name">Volume</span><input id="voice-vol" type="range" min="0.2" max="1" step="0.05"><span id="voice-vol-v" class="mode-desc"></span></div>
+      <div class="mode-row slider-row"><span class="mode-name" data-i18n="settings.speed">Speed</span><input id="voice-rate" type="range" min="0.7" max="1.6" step="0.05"><span id="voice-rate-v" class="mode-desc"></span></div>
+      <div class="mode-row slider-row"><span class="mode-name" data-i18n="settings.volume">Volume</span><input id="voice-vol" type="range" min="0.2" max="1" step="0.05"><span id="voice-vol-v" class="mode-desc"></span></div>
     </section>
 
     <section class="panel" data-panel="about" role="tabpanel" hidden>
@@ -122,39 +122,40 @@
         <h1 class="brand-name nar">Rift Sens<span class="ai-accent">AI</span></h1>
         <span class="brand-version" id="version-text">v3.3</span>
       </div>
-      <p class="description">
+      <p class="description" data-i18n="settings.aboutDesc">
         A lightweight, real-time overlay designed to improve your League of Legends gameplay with live coaching, jungle tracking, CS deltas, and automated timers.
       </p>
       <div class="links-grid">
-        <button class="link-btn btn-youtube" id="btn-yt" title="Open YouTube Channel">
+        <button class="link-btn btn-youtube" id="btn-yt" data-i18n-title="settings.youtubeTitleAttr" title="Open YouTube Channel">
           <span class="btn-icon" aria-hidden="true">▶</span>
           <div class="btn-text">
-            <span class="btn-title">YouTube</span>
+            <span class="btn-title" data-i18n="settings.youtubeTitle">YouTube</span>
             <span class="btn-desc">@DK_hobby</span>
           </div>
         </button>
-        <button class="link-btn btn-github" id="btn-gh" title="Open GitHub Repository">
+        <button class="link-btn btn-github" id="btn-gh" data-i18n-title="settings.githubTitleAttr" title="Open GitHub Repository">
           <span class="btn-icon" aria-hidden="true">&lt;/&gt;</span>
           <div class="btn-text">
-            <span class="btn-title">GitHub</span>
+            <span class="btn-title" data-i18n="settings.githubTitle">GitHub</span>
             <span class="btn-desc">dkyk0929/lol-coach-overlay</span>
           </div>
         </button>
-        <button class="link-btn btn-findmain" id="btn-fym" title="Open Find Your Main: a champion quiz on dkhobby.com">
+        <button class="link-btn btn-findmain" id="btn-fym" data-i18n-title="settings.findMainTitleAttr" title="Open Find Your Main: a champion quiz on dkhobby.com">
           <span class="btn-icon" aria-hidden="true">?</span>
           <div class="btn-text">
-            <span class="btn-title">Find Your Main</span>
-            <span class="btn-desc">24-question quiz: which champion fits you?</span>
+            <span class="btn-title" data-i18n="settings.findMainTitle">Find Your Main</span>
+            <span class="btn-desc" data-i18n="settings.findMainDesc">24-question quiz: which champion fits you?</span>
           </div>
-          <span class="btn-go">Play ↗</span>
+          <span class="btn-go" data-i18n="settings.play">Play ↗</span>
         </button>
       </div>
-      <div class="footer">Created by Danny Kim</div>
+      <div class="footer" data-i18n="settings.createdBy">Created by Danny Kim</div>
     </section>
 
   </div>
 
 </div>
+<script src="services/uiLang.js"></script>
 <script src="info.js"></script>
 </body>
 </html>

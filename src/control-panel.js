@@ -1,4 +1,10 @@
 const ttsBtnEl   = document.getElementById('tts-btn')
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.ctrl.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.ctrl.onUiLang?.(l => { uiLang = l; applyUiLang(); applyState(lastCtrlState) })
+let lastCtrlState = null
 const chimeBtnEl = document.getElementById('chime-btn')
 const quietBtnEl = document.getElementById('quiet-btn')
 const loudBtnEl  = document.getElementById('loud-btn')
@@ -9,24 +15,24 @@ async function init() {
   applyState(state)
 }
 
-function applyState({ ttsMuted, minimapChime, quietClimbMode, loudCoach }) {
+function applyState(state) { const { ttsMuted, minimapChime, quietClimbMode, loudCoach } = state || {}; lastCtrlState = state
   if (ttsMuted) {
-    ttsBtnEl.textContent = '🔇 SOUND OFF'
+    ttsBtnEl.textContent = uiT('control.soundOff')
     ttsBtnEl.classList.add('muted')
   } else {
-    ttsBtnEl.textContent = '🔊 SOUND ON'
+    ttsBtnEl.textContent = uiT('control.soundOn')
     ttsBtnEl.classList.remove('muted')
   }
   if (chimeBtnEl) {
-    chimeBtnEl.textContent = minimapChime ? '🔔 MAP CHIME: ON' : '🔔 MAP CHIME: OFF'
+    chimeBtnEl.textContent = minimapChime ? uiT('control.mapChimeOn') : uiT('control.mapChimeOff')
     chimeBtnEl.classList.toggle('active', !!minimapChime)
   }
   if (quietBtnEl) {
-    quietBtnEl.textContent = quietClimbMode ? '🎯 QUIET CLIMB: ON' : '🎯 QUIET CLIMB: OFF'
+    quietBtnEl.textContent = quietClimbMode ? uiT('control.quietOn') : uiT('control.quietOff')
     quietBtnEl.classList.toggle('active', !!quietClimbMode)
   }
   if (loudBtnEl) {
-    loudBtnEl.textContent = loudCoach ? '📣 LOUD COACH: ON' : '📣 LOUD COACH: OFF'
+    loudBtnEl.textContent = loudCoach ? uiT('control.loudOn') : uiT('control.loudOff')
     loudBtnEl.classList.toggle('active', !!loudCoach)
   }
 }

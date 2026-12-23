@@ -9,6 +9,12 @@ const SPELL_NAMES = {
 }
 
 const PORTRAIT_BASE = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons'
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.cs.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.cs.onUiLang?.(l => { uiLang = l; applyUiLang(); if (csState) { renderHeader(csState); renderTeams(csState); renderPoolBar() } })
+
 
 let lastAIPromptKey = null
 let aiPending       = false
@@ -85,18 +91,16 @@ function renderPoolBar() {
   const label = document.getElementById('pool-label')
   if (label) {
     const prefix = hasAutoOnly ? 'Auto' : 'My'
-    label.textContent = short ? `${prefix} ${short.toLowerCase()} pool` : `${prefix} pool`
-    label.title = hasAutoOnly
-      ? 'Auto-detected from your recent games & League Client mastery — click × to dismiss or type to pin'
-      : 'Combines your pinned picks and auto-detected comfort champions'
+    label.textContent = short ? uiT('champselect.poolLabel', { prefix, short: short.toLowerCase() }) : uiT('champselect.poolLabelNoShort', { prefix })
+    label.title = hasAutoOnly ? uiT('champselect.poolTitleAuto') : uiT('champselect.poolTitleMixed')
   }
 
   const chipsEl = document.getElementById('pool-chips')
   if (chipsEl) {
     chipsEl.innerHTML = entries.map((e) => {
       const cls = e.source === 'auto' ? 'pool-chip auto' : 'pool-chip pinned'
-      const tip = e.source === 'auto' ? 'Auto-detected comfort pick (click × to dismiss)' : 'Pinned comfort pick (click × to remove)'
-      return `<span class="${cls}" title="${tip}">${escapeHtml(e.name)}<button class="pool-rm" data-name="${escapeHtml(e.name)}" data-source="${e.source}" title="Remove">×</button></span>`
+      const tip = e.source === 'auto' ? uiT('champselect.chipAuto') : uiT('champselect.chipPinned')
+      return `<span class="${cls}" title="${escapeHtml(tip)}">${escapeHtml(e.name)}<button class="pool-rm" data-name="${escapeHtml(e.name)}" data-source="${e.source}" title="${uiT('champselect.remove')}">×</button></span>`
     }).join('')
   }
 
@@ -109,10 +113,10 @@ function renderPoolBar() {
     if (picked && pool.length > 0 && !inPool) {
       const st = recentChampStats.find(s => s.champion.toLowerCase() === picked.toLowerCase())
       if (st && st.games >= 2 && st.wr != null && st.wr < 45) {
-        warnEl.textContent = `⚠ Off-pool ${picked} (${st.wins}W–${st.losses}L)`
+        warnEl.textContent = uiT('champselect.offPoolBad', { champ: picked, w: st.wins, l: st.losses })
         warnEl.className = 'warn-bad'
       } else if (!st && prioritizePool) {
-        warnEl.textContent = `ℹ Off-pool: ${picked}`
+        warnEl.textContent = uiT('champselect.offPool', { champ: picked })
         warnEl.className = 'warn-info'
       } else {
         warnEl.className = 'hidden'
@@ -189,19 +193,18 @@ window.cs.onUpdate(async (state) => {
 
 function renderHeader({ position, bans }) {
   const pos = POS_SHORT[position] ?? ''
-  document.getElementById('role-label').textContent =
-    pos ? `Champ select · ${pos.charAt(0) + pos.slice(1).toLowerCase()}` : 'Champ select'
+  document.getElementById('role-label').textContent = pos ? uiT('champselect.roleTitle', { pos: pos.charAt(0) + pos.slice(1).toLowerCase() }) : uiT('champselect.title')
   document.getElementById('bans-label').textContent =
-    bans.length ? `Bans: ${bans.join(', ')}` : ''
+    bans.length ? uiT('champselect.bans', { list: bans.join(', ') }) : ''
 
   const banEl = document.getElementById('ban-idea')
   if (banEl) {
     const bannedSet = new Set((bans ?? []).map(b => b.toLowerCase()))
     const topBan = personalBans.find(b => !bannedSet.has(b.champion.toLowerCase()))
     if (topBan) {
-      const rec = topBan.games > 0 ? `${topBan.wins}W–${topBan.losses}L` : `${topBan.deathsTo} deaths`
-      banEl.textContent = `Ban idea: ${topBan.champion} (${rec})`
-      banEl.title = `Personal tough matchup from your recent games (${topBan.wins}W–${topBan.losses}L, ${topBan.deathsTo} deaths to ${topBan.champion})`
+      const rec = topBan.games > 0 ? `${topBan.wins}W–${topBan.losses}L` : uiT('champselect.deathsCount', { n: topBan.deathsTo })
+      banEl.textContent = uiT('champselect.banIdea', { champ: topBan.champion, rec })
+      banEl.title = uiT('champselect.banTitle', { w: topBan.wins, l: topBan.losses, n: topBan.deathsTo, champ: topBan.champion })
       banEl.classList.remove('hidden')
     } else {
       banEl.classList.add('hidden')
@@ -280,9 +283,9 @@ let shownPicks     = []     // [{champion, reason} | {loading:true} | {note}] �
 let lastPromptCtx  = null   // draft context reused when asking for a single replacement
 
 function pickCard(p, idx) {
-  if (p.loading) return `<div class="pick-card loading"><div class="pick-name">…</div><div class="pick-reason">Finding another pick</div></div>`
+  if (p.loading) return `<div class="pick-card loading"><div class="pick-name">…</div><div class="pick-reason">${uiT('champselect.findingPick')}</div></div>`
   if (p.note)    return `<div class="pick-card note"><div class="pick-reason">${escapeHtml(p.note)}</div></div>`
-  return `<div class="pick-card swappable" data-idx="${idx}" title="Click to swap for a different pick">
+  return `<div class="pick-card swappable" data-idx="${idx}" title="${uiT('champselect.swapTitle')}">
     <div class="pick-name">${escapeHtml(p.champion)}</div>
     <div class="pick-reason">${escapeHtml(p.reason)}</div>
   </div>`
@@ -334,7 +337,7 @@ async function swapPick(idx) {
   // The draft may have changed (cards reset, or you locked in) while we waited
   const at = shownPicks.indexOf(slot)
   if (at === -1) return
-  shownPicks[at] = replacement ?? { note: 'No other suggestion right now' }
+  shownPicks[at] = replacement ?? { note: uiT('champselect.noSuggestion') }
   renderPicks()
 }
 
@@ -358,7 +361,7 @@ async function maybeRequestAI({ position, myTeam, theirTeam, bans, myLocked }) {
     const el = document.getElementById('ai-content')
     if (!el.classList.contains('locked-in')) {
       el.className   = 'locked-in'
-      el.textContent = `✓ Locked in: ${myLocked}`
+      el.textContent = '✓ ' + uiT('champselect.lockedIn', { champ: myLocked })
       el.style.color = ''
       shownPicks = []
       renderPicks()
@@ -375,7 +378,7 @@ async function maybeRequestAI({ position, myTeam, theirTeam, bans, myLocked }) {
   const el       = document.getElementById('ai-content')
   el.className   = 'loading'
   el.style.color = ''
-  el.textContent = '✦ Asking AI for picks...'
+  el.textContent = '✦ ' + uiT('champselect.askingPicks')
   shownPicks = []
   renderPicks()
 
@@ -400,11 +403,11 @@ async function maybeRequestAI({ position, myTeam, theirTeam, bans, myLocked }) {
       }
     } else {
       el.className   = 'waiting'
-      el.textContent = 'AI picks need a key: open AI on the bar'
+      el.textContent = uiT('champselect.needKey')
     }
   } catch (err) {
     el.className   = 'waiting'
-    el.textContent = `AI error: ${err.message || 'Could not reach AI'}`
+    el.textContent = uiT('champselect.aiError', { msg: err.message || 'Could not reach AI' })
   } finally {
     aiPending = false
   }

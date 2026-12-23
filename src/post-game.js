@@ -1,4 +1,11 @@
 const DEATH_TAGS = ['Gank', 'Greedy', 'Bad Fight', 'Caught', 'Outplayed']
+const DEATH_TAG_KEYS = { 'Gank': 'postgame.tagGank', 'Greedy': 'postgame.tagGreedy', 'Bad Fight': 'postgame.tagBadFight', 'Caught': 'postgame.tagCaught', 'Outplayed': 'postgame.tagOutplayed' }
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.postGame.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.postGame.onUiLang?.(l => { uiLang = l; applyUiLang(); if (currentData) { renderHeader(currentData); renderDrillResult(currentData.drillResult); renderPlaybookGoal(currentData.playbookGoal); renderDeaths(currentData); renderEvents(currentData) } })
+
 let currentData = null
 
 document.getElementById('btn-close').addEventListener('click', () => window.postGame.close())
@@ -28,7 +35,7 @@ function renderDrillResult(dr) {
     return
   }
   banner.className = `drill-${dr.status || 'na'}`
-  const badgeText = dr.status === 'pass' ? 'Drill met' : dr.status === 'fail' ? 'Drill missed' : 'Drill not measured'
+  const badgeText = dr.status === 'pass' ? uiT('postgame.drillMet') : dr.status === 'fail' ? uiT('postgame.drillMissed') : uiT('postgame.drillNotMeasured')
   document.getElementById('drill-badge').textContent  = badgeText
   document.getElementById('drill-goal').textContent   = dr.title
   document.getElementById('drill-actual').textContent = dr.actualText || ''
@@ -41,7 +48,7 @@ function renderPlaybookGoal(g) {
   if (!g || !g.text) { banner.classList.add('hidden'); return }
   const status = g.met === true ? 'pass' : g.met === false ? 'fail' : 'na'
   banner.className = `goal-${status}`
-  document.getElementById('goal-badge').textContent  = status === 'pass' ? 'Goal reached' : status === 'fail' ? 'Goal missed' : 'Goal not measured'
+  document.getElementById('goal-badge').textContent  = status === 'pass' ? uiT('postgame.goalReached') : status === 'fail' ? uiT('postgame.goalMissed') : uiT('postgame.goalNotMeasured')
   document.getElementById('goal-text').textContent   = g.text
   document.getElementById('goal-actual').textContent = g.detail || ''
 }
@@ -66,16 +73,16 @@ function renderDeaths(d) {
     const goldVal = typeof death.pocketGold === 'number' ? death.pocketGold : null
     const goldCls = goldVal !== null && goldVal >= 1200 ? 'dr-gold high' : 'dr-gold'
     const goldStr = goldVal !== null ? `<span class="${goldCls}">${goldVal.toLocaleString()}g</span>` : ''
-    const objStr  = death.nearObj ? `<span class="dr-obj" title="Died near ${escapeHtml(death.nearObj)} window">near ${escapeHtml(death.nearObj)}</span>` : ''
+    const objStr  = death.nearObj ? `<span class="dr-obj" title="${escapeHtml(uiT('postgame.diedNear', { obj: death.nearObj }))}">${escapeHtml(uiT('postgame.near', { obj: death.nearObj }))}</span>` : ''
     const tagsHtml = DEATH_TAGS.map(t => {
       const isActive = death.tag === t
       const cls = isActive ? (death.autoTagged ? ' active auto' : ' active') : ''
-      const tip = isActive && death.autoTagged ? 'Auto-detected (click to clear or pick another tag)' : `Tag as ${t}`
-      return `<button class="dr-tag${cls}" data-idx="${idx}" data-tag="${t}" title="${tip}">${t}</button>`
+      const tip = isActive && death.autoTagged ? uiT('postgame.tagAutoTip') : uiT('postgame.tagAs', { tag: uiT(DEATH_TAG_KEYS[t]) })
+      return `<button class="dr-tag${cls}" data-idx="${idx}" data-tag="${t}" title="${escapeHtml(tip)}">${uiT(DEATH_TAG_KEYS[t])}</button>`
     }).join('')
     return `<div class="dr-row">
       <span class="dr-time">${fmtTime(death.time ?? 0)}</span>
-      <span class="dr-killer">vs ${escapeHtml(death.killer || '?')}</span>
+      <span class="dr-killer">${escapeHtml(uiT('postgame.vs', { killer: death.killer || '?' }))}</span>
       ${goldStr}
       ${objStr}
       <div class="dr-tags">${tagsHtml}</div>
@@ -99,13 +106,13 @@ document.getElementById('death-list').addEventListener('click', (e) => {
 function renderHeader({ result, champion, position, kills, deaths, assists, cspm, gameTime, allyDrakes, enemyDrakes }) {
   const badge = document.getElementById('result-badge')
   if (result === 'Win') {
-    badge.textContent = 'Victory'
+    badge.textContent = uiT('postgame.victory')
     badge.className = 'win'
   } else if (result === 'Lose') {
-    badge.textContent = 'Defeat'
+    badge.textContent = uiT('postgame.defeat')
     badge.className = 'lose'
   } else {
-    badge.textContent = 'Game over'
+    badge.textContent = uiT('postgame.gameOver')
     badge.className = 'unknown'
   }
 
@@ -113,7 +120,7 @@ function renderHeader({ result, champion, position, kills, deaths, assists, cspm
   document.getElementById('champ-label').textContent = `${champion ?? '?'} · ${pos}`
 
   const dur = fmtTime(gameTime)
-  const drakeStr = ` · Drakes ${allyDrakes}–${enemyDrakes}`
+  const drakeStr = uiT('postgame.drakes', { ally: allyDrakes, enemy: enemyDrakes })
   document.getElementById('stats-label').textContent =
     `${kills}/${deaths}/${assists}  ·  ${cspm} CS/min${drakeStr}  ·  ${dur}`
 }
@@ -127,7 +134,7 @@ function renderEvents({ alertLogFull }) {
     .slice(0, 5)
   if (!urgent.length) return
   const el = document.getElementById('events-label')
-  el.textContent = 'Key events: ' + urgent.map(a => {
+  el.textContent = uiT('postgame.keyEvents') + urgent.map(a => {
     const t = fmtTime(a.time)
     return `${t} ${a.msg.replace(/[🐛🐉🟣⚔⚠✅📍🗡🔥🛡👁💀⚡✦●]/gu, '').trim()}`
   }).join('  ·  ')
@@ -136,7 +143,7 @@ function renderEvents({ alertLogFull }) {
 async function requestAnalysis(d) {
   const el = document.getElementById('analysis-text')
   el.className = 'loading'
-  el.textContent = 'Reading your game…'
+  el.textContent = uiT('postgame.reading')
 
   const { result, champion, position, kills, deaths, assists, cspm, gameTime,
           allyDrakes, enemyDrakes, allyTeam, enemyTeam, isARAM, alertLogFull,
@@ -210,29 +217,29 @@ function buildFallbackAnalysis({ result, champion, position, kills, deaths, assi
   const csRate   = parseFloat(cspm)
   const parts    = []
 
-  parts.push(`You ${outcome} as ${champion ?? 'your champion'} — ${kills}/${deaths}/${assists} KDA in ${fmtTime(gameTime)}.`)
+  parts.push(uiT('postgame.fallbackIntro', { outcome: uiT(outcome === 'won' ? 'postgame.outcomeWon' : outcome === 'lost' ? 'postgame.outcomeLost' : 'postgame.outcomeUnknown'), champ: champion ?? uiT('common.unknown'), kda: `${kills}/${deaths}/${assists}`, dur: fmtTime(gameTime) }))
 
   if (!isARAM && position !== 'UTILITY' && position !== 'JUNGLE') {
-    const csGrade = csRate >= 7.5 ? 'excellent' : csRate >= 6 ? 'solid' : csRate >= 4.5 ? 'average' : 'below average'
-    parts.push(`CS rate: ${cspm}/min (${csGrade}).`)
+    const csGrade = uiT(csRate >= 7.5 ? 'postgame.csGradeExcellent' : csRate >= 6 ? 'postgame.csGradeSolid' : csRate >= 4.5 ? 'postgame.csGradeAverage' : 'postgame.csGradeBelow')
+    parts.push(uiT('postgame.fallbackCs', { cspm, grade: csGrade }))
   }
 
   if (!isARAM) {
-    if (allyDrakes > enemyDrakes)       parts.push(`Team controlled Dragon (${allyDrakes}–${enemyDrakes}).`)
-    else if (enemyDrakes > allyDrakes)  parts.push(`Enemy had Dragon advantage (${enemyDrakes}–${allyDrakes}).`)
+    if (allyDrakes > enemyDrakes)       parts.push(uiT('postgame.fallbackDragonAlly', { ally: allyDrakes, enemy: enemyDrakes }))
+    else if (enemyDrakes > allyDrakes)  parts.push(uiT('postgame.fallbackDragonEnemy', { ally: allyDrakes, enemy: enemyDrakes }))
   }
 
   if (deaths >= 7)
-    parts.push('High death count — safer positioning and knowing when to disengage will help.')
+    parts.push(uiT('postgame.fallbackDeaths'))
   else if (csRate < 5 && position !== 'UTILITY' && position !== 'JUNGLE' && !isARAM)
-    parts.push('CS rate needs work — prioritize wave management over trading.')
+    parts.push(uiT('postgame.fallbackCsWork'))
   else if (result === 'Win' && kills + assists >= deaths * 2)
-    parts.push('Positive KDA contributed to the win — keep it up.')
+    parts.push(uiT('postgame.fallbackPositive'))
 
   if (apiErrorMsg) {
-    parts.push(`(AI analysis failed: ${apiErrorMsg})`)
+    parts.push(uiT('postgame.fallbackAiFailed', { msg: apiErrorMsg }))
   } else {
-    parts.push('Add an API key in the AI Setup panel for detailed coaching.')
+    parts.push(uiT('postgame.fallbackNoKey'))
   }
   return parts.join(' ')
 }

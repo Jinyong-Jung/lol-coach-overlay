@@ -23,6 +23,7 @@ const Intel = require('./src/services/championIntel')
 const LoudCoach = require('./src/services/loudCoach')
 const EnemyCooldowns = require('./src/services/enemyCooldowns')
 const LocalNames = require('./src/services/localNames')
+const UILang = require('./src/services/uiLang')
 const ThreatAssessment = require('./src/services/threatAssessment')
 
 let mainWindow
@@ -229,11 +230,11 @@ ipcMain.on('close-control-panel', () => {
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
     {
-      label: 'Open Controls (Ctrl+Shift+C)',
+      label: UILang.t(coachLanguage(), 'tray.openControls'),
       click: () => toggleControlPanel(),
     },
     {
-      label: ttsMuted ? '🔊 Unmute Sound' : '🔇 Mute Sound',
+      label: UILang.t(coachLanguage(), ttsMuted ? 'tray.unmute' : 'tray.mute'),
       click: () => {
         ttsMuted = !ttsMuted
         saveConfig({ soundMuted: ttsMuted })
@@ -245,7 +246,7 @@ function buildTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: 'Quit Rift SensAI',
+      label: UILang.t(coachLanguage(), 'tray.quit'),
       click: () => {
         app.quit()
       },
@@ -366,6 +367,15 @@ function getBarParts(cfg = loadConfig()) {
   return out
 }
 
+function broadcastUiLang() {
+  const lang = coachLanguage()
+  for (const w of [mainWindow, notifWindow, champSelectWindow, controlPanelWindow, infoWindow,
+    battleLogWindow, aiSetupWindow, recentGamesWindow, gameScoutWindow, dashboardWindow, postGameWindow, calloutWindow]) {
+    if (w && !w.isDestroyed()) w.webContents.send('ui-lang', lang)
+  }
+  return lang
+}
+
 function broadcastOverlayPrefs() {
   const prefs = getOverlayPrefs()
   if (mainWindow && !mainWindow.isDestroyed())
@@ -374,8 +384,11 @@ function broadcastOverlayPrefs() {
     controlPanelWindow.webContents.send('overlay-state', prefs)
   if (infoWindow && !infoWindow.isDestroyed())
     infoWindow.webContents.send('overlay-prefs', prefs)
+  broadcastUiLang()
   return prefs
 }
+
+ipcMain.handle('get-ui-lang', () => coachLanguage())
 
 ipcMain.handle('get-overlay-state', () => getOverlayPrefs())
 
@@ -420,7 +433,7 @@ ipcMain.handle('toggle-loud-coach', () => {
   const cfg = loadConfig()
   const next = !cfg.loudCoach
   saveConfig({ loudCoach: next })
-  if (next) showCallout({ ...LOUD_PREVIEW })   // turning it on shows what a callout looks like
+  if (next) showCallout(loudPreview())   // turning it on shows what a callout looks like
   else hideCallout()
   return broadcastOverlayPrefs()
 })
@@ -460,6 +473,7 @@ ipcMain.on('preview-bar-opacity', (_, v) => {
 ipcMain.handle('get-coach-languages', () => COACH_LANGS)
 ipcMain.handle('set-coach-language', (_, code) => {
   if (COACH_LANGS[code]) { saveConfig({ coachLanguage: code }); loadLocalNames(code) }
+  tray?.setContextMenu(buildTrayMenu())
   return broadcastOverlayPrefs()
 })
 
@@ -1959,7 +1973,7 @@ function processChampSelect(session) {
     loudChampWarned.add(pick)
     // Every saved game (the log keeps up to 100): a champion you keep losing on stays flagged even after a break
     const stats = computeHabitTrends(loadBattleLog(), loadHistory(), Infinity).champStats || []
-    const warn = LoudCoach.champPickWarning(stats.filter(c => c.champion !== 'Unknown'), pick)
+    const warn = LoudCoach.champPickWarning(stats.filter(c => c.champion !== 'Unknown'), pick, { lang: coachLanguage() })
     if (warn && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('loud-champ-warning', warn)
   }
 
@@ -2107,10 +2121,9 @@ function createNotifWindow() {
 let calloutWindow = null
 let calloutReady = null
 let calloutHideTimer = null
-const LOUD_PREVIEW = {
-  kind: 'dragon', color: '#ffa53a', kicker: 'Loud Coach is on · this is a preview',
-  title: 'DRAGON IN 60', steps: ['Push wave', 'Back & buy', 'Group'], duration: 4200,
-}
+const loudPreview = () => coachLanguage() === 'ko'
+  ? { kind: 'dragon', color: '#ffa53a', kicker: UILang.t('ko', 'loud.previewKicker'), title: '드래곤 60초 전', steps: ['웨이브 밀기', '귀환하고 구매', '합류'], duration: 4200 }
+  : { kind: 'dragon', color: '#ffa53a', kicker: 'Loud Coach is on · this is a preview', title: 'DRAGON IN 60', steps: ['Push wave', 'Back & buy', 'Group'], duration: 4200 }
 
 function ensureCalloutWindow() {
   if (calloutWindow && !calloutWindow.isDestroyed()) return calloutReady
@@ -2210,10 +2223,10 @@ async function checkForUpdate() {
     if (isNewerVersion(latestTag, current)) {
       const { response } = await dialog.showMessageBox(mainWindow, {
         type: 'info',
-        title: 'Update available',
-        message: `A new version is available: v${latestTag} (you have v${current})`,
+        title: UILang.t(coachLanguage(), 'update.title'),
+        message: UILang.t(coachLanguage(), 'update.message', { latest: latestTag, current }),
         detail: release.name || '',
-        buttons: ['Download Update', 'Later'],
+        buttons: [UILang.t(coachLanguage(), 'update.download'), UILang.t(coachLanguage(), 'update.later')],
         defaultId: 0,
         cancelId: 1,
         noLink: true,

@@ -1,4 +1,10 @@
 let activeTab = 'matches'
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.battleLog.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.battleLog.onUiLang?.(l => { uiLang = l; applyUiLang(); renderMatches(latestPayload.battleLog, latestPayload.history); renderTrends(latestPayload.trends) })
+
 let latestPayload = { battleLog: [], history: [], trends: null, champRecs: null, hasAiKey: false, trendsFingerprint: '', skippedCount: 0 }
 let recsLoading = false
 let recsError = null
@@ -35,8 +41,8 @@ function showUndoBar() {
   // The rule drains with the last delete's remaining time; hovering the bar pauses it.
   const latest = Math.max(...[...pendingDeletes.values()].map(d => (undoPaused ? d.remaining : d.deadline - Date.now())))
   const left = Math.max(0, Math.min(UNDO_MS, latest))
-  actionBar.innerHTML = `<span>${only ? `${escapeHtml(only.label)} deleted` : `${n} matches deleted`}</span>
-    <button class="ui-btn" data-bar="undo">Undo</button>
+  actionBar.innerHTML = `<span>${only ? escapeHtml(uiT('battlelog.deleted', { label: only.label })) : escapeHtml(uiT('battlelog.matchesDeleted', { n }))}</span>
+    <button class="ui-btn" data-bar="undo">${uiT('battlelog.undo')}</button>
     <i class="undo-timer" aria-hidden="true" style="animation-duration:${UNDO_MS}ms; animation-delay:-${UNDO_MS - left}ms"></i>`
   actionBar.classList.toggle('paused', undoPaused)
   actionBar.classList.remove('hidden')
@@ -77,9 +83,9 @@ function focusRow(date) {
 }
 function showClearConfirm() {
   barMode = 'confirm-clear'
-  actionBar.innerHTML = `<span><b>Delete all ${matchCount} saved ${matchCount === 1 ? 'match' : 'matches'}?</b> Trends and habit tracking start over. This can't be undone.</span>
-    <button class="ui-btn danger" data-bar="clear">Delete all</button>
-    <button class="ui-btn" data-bar="cancel">Cancel</button>`
+  actionBar.innerHTML = `<span><b>${escapeHtml(uiT('battlelog.deleteAllConfirm', { n: matchCount, word: matchCount === 1 ? 'match' : 'matches' }))}</b></span>
+    <button class="ui-btn danger" data-bar="clear">${uiT('battlelog.deleteAll')}</button>
+    <button class="ui-btn" data-bar="cancel">${uiT('common.cancel')}</button>`
   actionBar.classList.remove('hidden')
   actionBar.querySelector('[data-bar="cancel"]').focus()
 }
@@ -302,7 +308,7 @@ function renderMatches(battleLog = [], history = []) {
   updateClearAll()
 
   if (!merged.length) {
-    list.innerHTML = `<div id="empty-state">${EMPTY_MATCHES}</div>`
+    list.innerHTML = `<div id="empty-state">${uiT('battlelog.empty')}</div>`
     return
   }
 
@@ -320,13 +326,13 @@ function renderMatches(battleLog = [], history = []) {
   const t = latestPayload.trends
   const reach = t?.windowSize ?? t?.sampleSize
   const cutAt = t?.gameLeaks && latestPayload.range !== 'all' && t.sampleSize && merged.length > reach ? reach : -1
-  const cutHtml = `<div class="range-cut">Leak marks cover your last ${t?.sampleSize} Summoner's Rift matches. Change the range on Trends to mark more.</div>`
+  const cutHtml = `<div class="range-cut">${escapeHtml(uiT('battlelog.leakCut', { n: t?.sampleSize }))}</div>`
   let idx = 0
   list.innerHTML = groups.map(g => {
     const w = g.items.filter(e => e.result === 'Win').length
     const l = g.items.filter(e => e.result === 'Lose').length
     const n = g.items.length
-    return `<div class="day-head" role="heading" aria-level="2"><b>${escapeHtml(g.label)}</b><span>${n} ${n === 1 ? 'game' : 'games'} · ${w}W ${l}L</span></div>`
+    return `<div class="day-head" role="heading" aria-level="2"><b>${escapeHtml(g.label)}</b><span>${escapeHtml(uiT('battlelog.dayHead', { n, word: n === 1 ? 'game' : 'games', w, l }))}</span></div>`
       + g.items.map(e => (idx++ === cutAt ? cutHtml : '') + entryHTML(e, open.has(e.date))).join('')
   }).join('')
 }
@@ -337,11 +343,11 @@ function dayKey(iso) {
 }
 function dayLabel(iso) {
   const d = new Date(iso)
-  if (isNaN(d)) return 'Unknown date'
+  if (isNaN(d)) return uiT('common.unknownDate')
   const today = new Date()
   const yest = new Date(today); yest.setDate(today.getDate() - 1)
-  if (dayKey(d) === dayKey(today)) return 'Today'
-  if (dayKey(d) === dayKey(yest)) return 'Yesterday'
+  if (dayKey(d) === dayKey(today)) return uiT('common.today')
+  if (dayKey(d) === dayKey(yest)) return uiT('common.yesterday')
   const opts = { weekday: 'short', month: 'short', day: 'numeric' }
   if (d.getFullYear() !== today.getFullYear()) opts.year = 'numeric'
   return d.toLocaleDateString(undefined, opts)
@@ -373,16 +379,16 @@ function entryHTML(e, isOpen = false) {
     : ''
 
   const metaParts = []
-  if (e.earlyCspm && e.lateCspm) metaParts.push(`CS/min: ${e.earlyCspm} before 15 min → ${e.lateCspm} after`)
-  if (e.avgGoldOnDeath != null)  metaParts.push(`Unspent gold when you died: ${e.avgGoldOnDeath}g on average`)
-  if (hasResearch)               metaParts.push('Coaching used live matchup research')
+  if (e.earlyCspm && e.lateCspm) metaParts.push(uiT('battlelog.csBeforeAfter', { early: e.earlyCspm, late: e.lateCspm }))
+  if (e.avgGoldOnDeath != null)  metaParts.push(uiT('battlelog.unspentGoldDeath', { gold: e.avgGoldOnDeath }))
+  if (hasResearch)               metaParts.push(uiT('battlelog.liveResearch'))
   const metaHtml = metaParts.length ? `<div class="entry-meta">${metaParts.join(' · ')}</div>` : ''
 
   const deathsHtml = dLog.length
-    ? `<div class="entry-deaths">Deaths: ${dLog.map(d => {
-        const g = typeof d.pocketGold === 'number' ? ` · ${d.pocketGold}g unspent` : ''
+    ? `<div class="entry-deaths">${uiT('battlelog.deathsLabel')}: ${dLog.map(d => {
+        const g = typeof d.pocketGold === 'number' ? ` · ${uiT('battlelog.unspent', { gold: d.pocketGold })}` : ''
         const t = d.tag ? ` · ${escapeHtml(d.tag)}` : ''
-        return `<span class="death-chip">${fmtTime(d.time ?? 0)} by ${escapeHtml(d.killer || 'unknown')}${g}${t}</span>`
+        return `<span class="death-chip">${fmtTime(d.time ?? 0)} ${escapeHtml(uiT('battlelog.byKiller', { killer: d.killer || uiT('battlelog.unknownKiller') }))}${g}${t}</span>`
       }).join('')}</div>`
     : ''
 
@@ -391,14 +397,14 @@ function entryHTML(e, isOpen = false) {
   const nAgain = marks.filter(m => m.again).length
   const nClean = marks.length - nAgain
   const leakCell = marks.length
-    ? `<span class="entry-leaks"><span aria-hidden="true">${nAgain ? `<span class="again">✕ ${nAgain} again</span>` : ''}${nAgain && nClean ? ' · ' : ''}${nClean ? `<span class="ok">✓ ${nClean} clean</span>` : ''}</span><span class="sr-only">${nAgain} leaks again, ${nClean} clean</span></span>`
+    ? `<span class="entry-leaks"><span aria-hidden="true">${nAgain ? `<span class="again">✕ ${uiT('battlelog.leaksAgain', { n: nAgain })}</span>` : ''}${nAgain && nClean ? ' · ' : ''}${nClean ? `<span class="ok">✓ ${uiT('battlelog.clean', { n: nClean })}</span>` : ''}</span><span class="sr-only">${uiT('battlelog.leaksAgain', { n: nAgain })}, ${uiT('battlelog.clean', { n: nClean })}</span></span>`
     : '<span class="entry-leaks"></span>'
   const leaksBlock = marks.length
     ? `<div class="entry-leakmarks">${marks.map(m => `<span class="lk ${m.again ? 'again' : 'ok'}">${m.again ? '✕' : '✓'} ${escapeHtml(m.title)}</span>`).join('')}</div>`
     : ''
 
-  const resultWord = e.result === 'Win' ? 'Win' : e.result === 'Lose' ? 'Loss' : 'No result'
-  const champName = escapeHtml(e.champion ?? 'Unknown champion')
+  const resultWord = e.result === 'Win' ? uiT('common.win') : e.result === 'Lose' ? uiT('common.loss') : uiT('common.noResult')
+  const champName = escapeHtml(e.champion ?? uiT('battlelog.unknownChamp'))
   const panelId = `entry-${String(e.date || Math.random()).replace(/[^a-zA-Z0-9]/g, '')}`
   const cells = `
       <span class="result-badge ${result}"><span aria-hidden="true">${badge}</span><span class="sr-only">${resultWord}</span></span>
@@ -415,7 +421,7 @@ function entryHTML(e, isOpen = false) {
   return `<div class="log-entry${expandable ? ' has-analysis' : ''}${isOpen ? ' expanded' : ''}">
     <div class="entry-summary">
       ${toggle}
-      <button class="btn-delete" data-date="${escapeHtml(e.date)}" data-label="${champName} game (${escapeHtml(date)})" aria-label="Delete ${champName} game from ${date}" title="Delete this game (you can undo)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="btn-delete" data-date="${escapeHtml(e.date)}" data-label="${escapeHtml(uiT('battlelog.gameLabel', { champ: e.champion ?? uiT('battlelog.unknownChamp'), date }))}" aria-label="${escapeHtml(uiT('battlelog.deleteAria', { champ: e.champion ?? uiT('battlelog.unknownChamp'), date }))}" title="${uiT('battlelog.deleteTitle')}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     ${expandable ? `<div class="entry-analysis" id="${panelId}">${leaksBlock}${analysisBlock}${metaHtml}${deathsHtml}</div>` : ''}
   </div>`
@@ -432,22 +438,22 @@ function renderTrends(t) {
   const range = latestPayload.range ?? 20
   const champIds = latestPayload.champIds ?? {}
 
-  const rangeHtml = `<span class="v-range" role="group" aria-label="How many recent matches to include">
-    ${RANGES.map(r => `<button data-range="${r}" class="${r === range ? 'on' : ''}" aria-pressed="${r === range}"${r === 'all' ? ' aria-label="All saved matches"' : ` aria-label="Last ${r} matches"`}>${r === 'all' ? 'All' : r}</button>`).join('')}
+  const rangeHtml = `<span class="v-range" role="group" aria-label="${uiT('battlelog.rangeGroup')}">
+    ${RANGES.map(r => `<button data-range="${r}" class="${r === range ? 'on' : ''}" aria-pressed="${r === range}"${r === 'all' ? ` aria-label="${uiT('battlelog.rangeAllAria')}"` : ` aria-label="${uiT('battlelog.rangeLastAria', { r })}"`}>${r === 'all' ? uiT('battlelog.rangeAll') : r}</button>`).join('')}
   </span>`
 
   if (!t || !t.sampleSize) {
     // No range switch here: there is nothing to switch between yet.
-    el.innerHTML = `<div class="v-board"><div class="v-head"><span class="v-rec">No matches yet</span></div>
-      <p class="v-empty">${t?.aramSkipped ? `Trends count Summoner's Rift games only, so your ${t.aramSkipped} ARAM ${t.aramSkipped === 1 ? 'game is' : 'games are'} left out. ` : ''}Play a game with Rift SensAI running. After 3 matches this board shows your top 5 leaks, how you die, and your champion pool.</p></div>`
+    el.innerHTML = `<div class="v-board"><div class="v-head"><span class="v-rec">${uiT('battlelog.noMatchesYet')}</span></div>
+      <p class="v-empty">${t?.aramSkipped ? escapeHtml(uiT('battlelog.leaksSrOnly', { n: t.aramSkipped, word: t.aramSkipped === 1 ? 'game is' : 'games are' })) : ''}</p></div>`
     requestTrendsFit()
     return
   }
 
-  const covered = range === 'all' ? `all ${t.sampleSize} Summoner's Rift matches` : `last ${t.sampleSize} Summoner's Rift matches`
+  const covered = range === 'all' ? uiT('battlelog.coveredAll', { n: t.sampleSize }) : uiT('battlelog.coveredLast', { n: t.sampleSize })
   const wr = t.winRate != null ? `${t.winRate}%` : '—'
-  const noResult = (t.undecided > 0 ? ` · ${t.undecided} with no result` : '')
-    + (t.aramSkipped > 0 ? ` · ${t.aramSkipped} ARAM not counted` : '')
+  const noResult = (t.undecided > 0 ? ` · ${uiT('battlelog.noResultPart', { n: t.undecided })}` : '')
+    + (t.aramSkipped > 0 ? ` · ${uiT('battlelog.aramNotCounted', { n: t.aramSkipped })}` : '')
   const head = `<div class="v-head">
       <span class="v-rec"><b class="nar">${t.wins}–${t.losses}</b> <span class="nar">${wr}</span> <em>${covered}${noResult}</em></span>
       ${rangeHtml}
@@ -490,7 +496,7 @@ function renderTrends(t) {
               <div class="c-sub">${escapeHtml(l.sub)}</div>
             </div>
           </div>
-          <div class="c-goal"><b>Drill this game:</b> ${escapeHtml(drill.title)}</div>
+          <div class="c-goal"><b>${uiT('battlelog.drillThisGame')}</b> ${escapeHtml(drill.title)}</div>
           <div class="c-tip">${why} ${escapeHtml(l.tip)}</div>
           ${sr}
         </div>`
@@ -506,25 +512,25 @@ function renderTrends(t) {
         </div>`
       }).join('')}
     </div>` : t.sampleSize < MIN_GAMES
-      ? `<div class="v-cards none"><div class="v-card na"><div class="c-stat nar">${t.sampleSize}/${MIN_GAMES}</div><div class="c-title">Leaks show up after ${MIN_GAMES} games</div><div class="c-tip">${t.sampleSize === 1 ? '1 game' : `${t.sampleSize} games`} so far. A habit has to repeat before it counts.</div></div></div>`
-      : `<div class="v-cards none"><div class="v-card ok"><div class="c-stat nar">0</div><div class="c-title">No recurring leaks</div><div class="c-tip">Nothing keeps showing up in your ${covered}. Keep it that way.</div></div></div>`
+      ? `<div class="v-cards none"><div class="v-card na"><div class="c-stat nar">${t.sampleSize}/${MIN_GAMES}</div><div class="c-title">${uiT('battlelog.leaksAfter', { min: MIN_GAMES })}</div><div class="c-tip">${escapeHtml(uiT('battlelog.gamesSoFar', { n: t.sampleSize }))}</div></div></div>`
+      : `<div class="v-cards none"><div class="v-card ok"><div class="c-stat nar">0</div><div class="c-title">${uiT('battlelog.noLeaks')}</div><div class="c-tip">${escapeHtml(uiT('battlelog.noLeaksTip', { covered }))}</div></div></div>`
   // Only when the drill isn't one of the cards does it need its own line.
   const drillLine = drill?.title && drillIdx < 0
-    ? `<div class="v-drillbar"><b>Drill this game:</b> ${escapeHtml(drill.title)}<span>${escapeHtml(drill.detail || '')}</span></div>` : ''
+    ? `<div class="v-drillbar"><b>${uiT('battlelog.drillThisGame')}</b> ${escapeHtml(drill.title)}<span>${escapeHtml(drill.detail || '')}</span></div>` : ''
 
   // ── Numbers strip: what isn't already a card
   const keys = new Set(leaks.map(l => l.key))
   const sb = t.sessionBreakdown
   const nums = []
-  if (!keys.has('pocket_gold') && t.avgGoldOnDeath != null) nums.push([`${t.avgGoldOnDeath.toLocaleString('en-US')}g`, 'Unspent gold when you die', `average · ${t.highGoldDeaths} deaths holding 1,200g+`])
-  if (!keys.has('cs_dropoff') && t.avgEarlyCspm != null && t.avgLateCspm != null) nums.push([`${t.avgEarlyCspm} → ${t.avgLateCspm}`, 'CS/min', 'before / after 15 min'])
+  if (!keys.has('pocket_gold') && t.avgGoldOnDeath != null) nums.push([`${t.avgGoldOnDeath.toLocaleString('en-US')}g`, uiT('battlelog.statUnspent'), uiT('battlelog.statUnspentSub', { n: t.highGoldDeaths })])
+  if (!keys.has('cs_dropoff') && t.avgEarlyCspm != null && t.avgLateCspm != null) nums.push([`${t.avgEarlyCspm} → ${t.avgLateCspm}`, uiT('battlelog.statCs'), uiT('battlelog.statCsSub')])
   // Win-rate splits need 3+ decided games on each side; below that one game swings it to 0% or 100%.
   const decided = (b) => (b ? (b.wins ?? 0) + (b.losses ?? 0) : 0)
   const enough = (a, b) => a?.wr != null && b?.wr != null && decided(a) >= 3 && decided(b) >= 3
-  if (!keys.has('long_sessions') && enough(sb?.block1to3, sb?.block4Plus)) nums.push([`${sb.block1to3.wr}% → ${sb.block4Plus.wr}%`, 'Session win rate', 'games 1–3 / game 4 on'])
-  if (!keys.has('pre_obj_deaths') && t.srGamesWithTelemetry > 0) nums.push([String(t.preObjDeaths), 'Pre-objective deaths', 'within 60s of a Dragon or Baron spawn'])
-  if (!keys.has('early_deaths') && t.srGamesWithTelemetry > 0) nums.push([String(t.totalEarlyDeaths), 'Deaths before 4:00', `in ${t.earlyDeathGames} of ${t.srGamesWithTelemetry} games`])
-  if (!keys.has('late_night') && enough(sb?.daytime, sb?.lateNight)) nums.push([`${sb.daytime.wr}% → ${sb.lateNight.wr}%`, 'Daytime vs late night', 'win rate, after 11 PM'])
+  if (!keys.has('long_sessions') && enough(sb?.block1to3, sb?.block4Plus)) nums.push([`${sb.block1to3.wr}% → ${sb.block4Plus.wr}%`, uiT('battlelog.statSession'), uiT('battlelog.statSessionSub')])
+  if (!keys.has('pre_obj_deaths') && t.srGamesWithTelemetry > 0) nums.push([String(t.preObjDeaths), uiT('battlelog.statPreObj'), uiT('battlelog.statPreObjSub')])
+  if (!keys.has('early_deaths') && t.srGamesWithTelemetry > 0) nums.push([String(t.totalEarlyDeaths), uiT('battlelog.statEarlyDeaths'), uiT('battlelog.statEarlySub', { a: t.earlyDeathGames, b: t.srGamesWithTelemetry })])
+  if (!keys.has('late_night') && enough(sb?.daytime, sb?.lateNight)) nums.push([`${sb.daytime.wr}% → ${sb.lateNight.wr}%`, uiT('battlelog.statLateNight'), uiT('battlelog.statLateNightSub')])
   const numCells = nums.slice(0, 4)
   const numsHtml = numCells.length ? `<div class="v-nums" style="grid-template-columns: repeat(${numCells.length}, minmax(0, 1fr))">${numCells.map(([v, k, s]) =>
     `<div><div class="n-v nar">${escapeHtml(v)}</div><div class="n-k">${escapeHtml(k)}</div><div class="n-s">${escapeHtml(s)}</div></div>`).join('')}</div>` : ''
@@ -549,7 +555,7 @@ function renderTrends(t) {
     const per = Math.max(1, Math.ceil(t.taggedDeathsTotal / 120))
     // If the top cause is already a leak card, point at that card instead of repeating it in red.
     const causeRank = leaks.findIndex(l => l.key === 'death_cause') + 1
-    deaths = `<div class="v-panel"><h2 class="p-h">How you die <span>${t.taggedDeathsTotal} deaths</span></h2>
+    deaths = `<div class="v-panel"><h2 class="p-h">${uiT('battlelog.howYouDie')} <span>${uiT('battlelog.deathsCount', { n: t.taggedDeathsTotal })}</span></h2>
       ${tags.map((x, i) => {
         const pct = Math.round((x.count / t.taggedDeathsTotal) * 100)
         const ticks = Array(Math.max(1, Math.round(x.count / per))).fill('<i></i>').join('')
@@ -558,40 +564,40 @@ function renderTrends(t) {
         return `<div class="d-row${top}"><span class="d-n">${escapeHtml(x.tag)}${ref}</span><span class="d-t">${ticks}</span><span class="d-v nar">${pct}%</span></div>`
       }).join('')}
       ${phaseHtml}
-      <div class="p-foot">${per === 1 ? 'One tick per death.' : `One tick per ${per} deaths.`} Tags are editable in Post-Game.</div></div>`
+      <div class="p-foot">${per === 1 ? uiT('battlelog.oneTickPerDeath') : uiT('battlelog.oneTickPer', { per })} ${uiT('battlelog.tagsEditable')}</div></div>`
   } else {
-    deaths = `<div class="v-panel"><h2 class="p-h">How you die</h2>${phaseHtml}<p class="v-empty">Deaths get tagged after each match.</p></div>`
+    deaths = `<div class="v-panel"><h2 class="p-h">${uiT('battlelog.howYouDie')}</h2>${phaseHtml}<p class="v-empty">${uiT('battlelog.deathsTagged')}</p></div>`
   }
 
   const hard = (t.hardMatchups ?? []).slice(0, 3)
   const toughHtml = `<div class="v-panel v-tough">
-    <h2 class="p-h">Tough matchups <span>ban radar: enemies you lose to and die to most</span></h2>
+    <h2 class="p-h">${uiT('battlelog.toughMatchups')} <span>${uiT('battlelog.toughSub')}</span></h2>
     ${hard.length ? hard.map(m => {
       const id = champIds[m.champion]
       const pic = id ? `<img src="${PORTRAIT_BASE}/${id}.png" alt="">` : `<span class="ph">${escapeHtml(String(m.champion).slice(0, 1))}</span>`
       const dec = m.wins + m.losses
       const wr = dec > 0 ? Math.round((m.wins / dec) * 100) : null
-      const deathsStr = m.deathsTo > 0 ? ` · ${m.deathsTo} ${m.deathsTo === 1 ? 'death' : 'deaths'} to them` : ''
+      const deathsStr = m.deathsTo > 0 ? ` · ${uiT(m.deathsTo === 1 ? 'battlelog.deathsTo' : 'battlelog.deathsToPlural', { n: m.deathsTo })}` : ''
       const wrCls = wr != null && wr <= 35 ? 'bad' : 'warn'
-      return `<div class="v-tm">${pic}<div class="cp-mid"><div class="nm">${escapeHtml(m.champion)}</div><div class="g">${m.wins}W–${m.losses}L against${deathsStr}</div></div>
+      return `<div class="v-tm">${pic}<div class="cp-mid"><div class="nm">${escapeHtml(m.champion)}</div><div class="g">${m.wins}W–${m.losses}L ${uiT('battlelog.against')}${deathsStr}</div></div>
         <div class="w nar ${wrCls}">${wr != null ? wr + '%' : '—'}</div></div>`
-    }).join('') : `<p class="v-empty">No repeat problem enemies in ${covered}.</p>`}
+    }).join('') : `<p class="v-empty">${escapeHtml(uiT('battlelog.noRepeatEnemies', { covered }))}</p>`}
   </div>`
 
   const champs = (t.champStats ?? []).slice(0, 6)
-  const champsHtml = `<div class="v-panel"><h2 class="p-h">Champion pool <span>${covered}</span></h2>
+  const champsHtml = `<div class="v-panel"><h2 class="p-h">${uiT('battlelog.championPool')} <span>${escapeHtml(covered)}</span></h2>
     ${champs.map(c => {
       const id = champIds[c.champion]
       const pic = id ? `<img src="${PORTRAIT_BASE}/${id}.png" alt="">` : `<span class="ph">${escapeHtml(String(c.champion).slice(0, 1))}</span>`
       const thin = c.games < 3
       const wrCls = thin ? 'thin' : c.wr >= 55 ? 'good' : c.wr != null && c.wr < 45 ? 'bad' : ''
-      const extra = c.undecided > 0 ? ` · ${c.undecided} no result` : ''
+      const extra = c.undecided > 0 ? ` · ${uiT('battlelog.noResultCount', { n: c.undecided })}` : ''
       // Under 3 games a win rate is noise (1–0 reads as 100%), so show the game count instead.
-      const wrText = thin ? `${c.games} ${c.games === 1 ? 'game' : 'games'}` : c.wr != null ? c.wr + '%' : '—'
+      const wrText = thin ? uiT('battlelog.gamesCount', { n: c.games, word: c.games === 1 ? 'game' : 'games' }) : c.wr != null ? c.wr + '%' : '—'
       return `<div class="v-cp">${pic}<div class="cp-mid"><div class="nm">${escapeHtml(c.champion)}</div><div class="g">${c.wins}W–${c.losses}L${extra} · avg ${c.avgK}/${c.avgD}/${c.avgA}</div></div>
         <div class="w ${thin ? '' : 'nar '}${wrCls}">${wrText}</div></div>`
-    }).join('') || '<p class="v-empty">No games yet.</p>'}
-    <div class="p-foot">Win rates show once you've played a champion 3 times.</div></div>`
+    }).join('') || `<p class="v-empty">${uiT('battlelog.noGamesYet')}</p>`}
+    <div class="p-foot">${uiT('battlelog.wrAfter3')}</div></div>`
 
   // ── AI Recommended picks (full-width bottom band)
   const recsHtml = renderChampionRecs(t, champIds)

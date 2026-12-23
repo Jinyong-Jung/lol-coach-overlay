@@ -1,5 +1,11 @@
 const POS_MAP = { TOP:'TOP', JUNGLE:'JG', MIDDLE:'MID', BOTTOM:'BOT', UTILITY:'SUP' }
 const PORTRAIT_BASE = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons'
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
+window.scout.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.scout.onUiLang?.(l => { uiLang = l; applyUiLang(); loadStats([...(lastScoutAllies || []), ...(lastScoutEnemies || [])]) })
+let lastScoutAllies = null, lastScoutEnemies = null
 
 document.getElementById('btn-close').addEventListener('click', () => window.scout.close())
 
@@ -8,6 +14,7 @@ const statFetching = new Set()
 const matchesCache = new Map()   // sid → recent match[] for the hover tooltip
 
 window.scout.onData(({ allies, enemies }) => {
+  lastScoutAllies = allies; lastScoutEnemies = enemies
   renderTeam('ally-grid',  allies)
   renderTeam('enemy-grid', enemies)
   loadStats([...allies, ...enemies])
@@ -142,10 +149,10 @@ function updateStatEl(name, stats) {
   // No stats resolved at all — bot, private profile, or lookup failed. Show an
   // explicit "hidden" state at the same fixed size, not blank space.
   if (!stats) {
-    el.innerHTML  = `<span class="rank-badge tier-unranked">Account hidden</span>`
+    el.innerHTML  = `<span class="rank-badge tier-unranked">${uiT('scout.accountHidden')}</span>`
     el.className  = 'stat-line'
     if (kdaEl)   kdaEl.innerHTML = '<span class="dim">-- / -- / --</span>'
-    if (ringsEl) ringsEl.innerHTML = `<div class="rings-inner">${emptyRing('Last 8', '--')}${emptyRing('Champ', '--')}</div>`
+    if (ringsEl) ringsEl.innerHTML = `<div class="rings-inner">${emptyRing(uiT('scout.lastN', { n: 8 }), '--')}${emptyRing(uiT('scout.champ'), '--')}</div>`
     return
   }
 
@@ -160,9 +167,9 @@ function updateStatEl(name, stats) {
       const [k, d, a] = h.kda.split(' / ').map(Number)
       const ratio = d > 0 ? (k + a) / d : k + a
       const kdaCls = ratio >= 4 ? 'kda-good' : ratio < 2 ? 'kda-bad' : ''
-      kdaEl.innerHTML = `<span class="${kdaCls}">${h.kda} KDA</span> · ${h.csPerMin} CS/min`
+      kdaEl.innerHTML = `<span class="${kdaCls}">${uiT('scout.kda', { kda: h.kda })}</span> · ${uiT('scout.csPerMin', { v: h.csPerMin })}`
     } else {
-      kdaEl.innerHTML = '<span class="dim">No recent match data</span>'
+      kdaEl.innerHTML = `<span class="dim">${uiT('scout.noRecentData')}</span>`
     }
   }
 
@@ -170,7 +177,7 @@ function updateStatEl(name, stats) {
     if (h?.games) {
       const formPct = Math.round((h.wins / h.games) * 100)
       const formColor = formPct >= 55 ? 'var(--green)' : formPct <= 45 ? 'var(--red)' : 'var(--gold)'
-      const formRing = ring(formPct, formColor, 'Last ' + h.games, `${h.wins}-${h.losses}`, 'hoverable')
+      const formRing = ring(formPct, formColor, uiT('scout.lastN', { n: h.games }), `${h.wins}-${h.losses}`, 'hoverable')
 
       const champGames = h.currentChampWins + h.currentChampLosses
       const champPct   = champGames > 0 ? Math.round((h.currentChampWins / champGames) * 100) : 0
@@ -185,21 +192,21 @@ function updateStatEl(name, stats) {
         // Same neutral scale as the Last-8 ring (green = high win%, red = low) — the
         // pick-label pill below is what carries "threat to you" vs "good news" framing.
         const champColor = champPct >= 55 ? 'var(--green)' : champPct <= 45 ? 'var(--red)' : 'var(--gold)'
-        champRing = ring(champPct, champColor, 'Champ', `${h.currentChampWins}-${h.currentChampLosses}`, '')
+        champRing = ring(champPct, champColor, uiT('scout.champ'), `${h.currentChampWins}-${h.currentChampLosses}`, '')
       } else {
-        champRing = emptyRing('Champ', 'New')
+        champRing = emptyRing(uiT('scout.champ'), uiT('scout.new'))
       }
 
       let pickLabel = ''
-      if (isThreat) pickLabel = '<span class="pick-label threat">&#9888; Threat</span>'
-      else if (isStreak) pickLabel = `<span class="pick-label streak">${h.currentChampWins} win streak</span>`
-      else if (isWeak) pickLabel = '<span class="pick-label weak">&#9660; Weak on champ</span>'
-      else if (champGames >= 4) pickLabel = '<span class="pick-label comfort">Comfort pick</span>'
-      else if (champGames > 0 && champGames <= 2) pickLabel = '<span class="pick-label new">New pick</span>'
+      if (isThreat) pickLabel = `<span class="pick-label threat">&#9888; ${uiT('scout.threat')}</span>`
+      else if (isStreak) pickLabel = `<span class="pick-label streak">${uiT('scout.winStreak', { n: h.currentChampWins })}</span>`
+      else if (isWeak) pickLabel = `<span class="pick-label weak">&#9660; ${uiT('scout.weak')}</span>`
+      else if (champGames >= 4) pickLabel = `<span class="pick-label comfort">${uiT('scout.comfort')}</span>`
+      else if (champGames > 0 && champGames <= 2) pickLabel = `<span class="pick-label new">${uiT('scout.newPick')}</span>`
 
       ringsEl.innerHTML = `<div class="rings-inner" data-sid="${sid}">${formRing}${champRing}</div>${pickLabel}`
     } else {
-      ringsEl.innerHTML = `<div class="rings-inner">${emptyRing('Last 8', '--')}${emptyRing('Champ', '--')}</div>`
+      ringsEl.innerHTML = `<div class="rings-inner">${emptyRing(uiT('scout.lastN', { n: 8 }), '--')}${emptyRing(uiT('scout.champ'), '--')}</div>`
     }
   }
 }
@@ -224,7 +231,7 @@ document.addEventListener('mouseover', (e) => {
       <span class="tt-result">${m.win ? 'W' : 'L'}</span>
       <span class="tt-champ">${escapeHtml(m.champion)}</span>
       <span class="tt-kda">${m.kills}/${m.deaths}/${m.assists}</span>
-      <span class="tt-cs">${m.csPerMin} CS/min</span>
+      <span class="tt-cs">${uiT('scout.csPerMin', { v: m.csPerMin })}</span>
     </div>`).join('')
   tooltip.classList.remove('hidden')
   positionTooltip(ringEl)

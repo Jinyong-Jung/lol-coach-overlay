@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('battleLog', {
   onData:             (cb)      => ipcRenderer.on('log-data', (_, data) => cb(data)),
+  getUiLang: () => ipcRenderer.invoke('get-ui-lang'),
+  onUiLang: (cb) => ipcRenderer.on('ui-lang', (_, l) => cb(l)),
   onTab:              (cb)      => ipcRenderer.on('log-tab', (_, tab) => cb(tab)),
   close:              ()        => ipcRenderer.send('close-battle-log'),
   deleteEntry:        (date)    => ipcRenderer.invoke('delete-log-entry', date),

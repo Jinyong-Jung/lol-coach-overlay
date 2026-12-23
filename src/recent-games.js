@@ -1,3 +1,9 @@
+let uiLang = 'en'
+const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
+function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang); if (lastRecentGames) render(lastRecentGames) }
+window.recentGames.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
+window.recentGames.onUiLang?.(l => { uiLang = l; applyUiLang() })
+let lastRecentGames = null
 function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
 document.getElementById('close-btn').addEventListener('click', () => window.recentGames.close())
 
@@ -6,9 +12,10 @@ function fmtTime(s) {
 }
 
 function render(games) {
+  lastRecentGames = games
   const list = document.getElementById('game-list')
   if (!games || !games.length) {
-    list.innerHTML = '<div class="no-games">No games recorded yet</div>'
+    list.innerHTML = `<div class="no-games">${uiT('recent.noGames')}</div>`
     return
   }
 

@@ -24,6 +24,13 @@ let ttsMuted = false
 let bestVoice = null
 let voicePrefs = { name: '', langName: '', rate: 1.06, volume: 0.95 }
 let coachLang = 'en'   // language the AI coach writes in (Settings → Coach language)
+const uiT = (k, p) => window.UILang?.t(coachLang, k, p) ?? k
+function applyUiLang() {
+  if (window.UILang) window.UILang.applyStatic(document, coachLang)
+  setMenuCollapsed(document.body.classList.contains('menu-collapsed'))
+  setCollapsed(document.body.classList.contains('collapsed'))
+  const aiBtn = $('btn-ai'); if (aiBtn) aiBtn.title = uiT('bar.aiTitle')
+}
 let localChamps = null // { English champion name: name in the coach language } from Data Dragon
 let repickVoice = () => {}
 
@@ -307,7 +314,8 @@ function applyBarPrefs(p) {
   overlayPrefs.clickThrough = p.clickThrough !== false
   overlayPrefs.autoHideMenu = p.autoHideMenu !== false
   if (p.voice) { voicePrefs = { ...voicePrefs, ...p.voice }; repickVoice() }
-  if (typeof p.coachLanguage === 'string') coachLang = p.coachLanguage
+  if (typeof p.coachLanguage === 'string' && p.coachLanguage !== coachLang) { coachLang = p.coachLanguage; applyUiLang() }
+  else if (typeof p.coachLanguage === 'string') applyUiLang()
   localChamps = p.localChamps || null
   if (Number.isFinite(p.barOpacity)) applyOpacity(p.barOpacity)
   else window.lolCoach.setBarOpacity?.(opacityValue)
@@ -350,7 +358,7 @@ function setMenuCollapsed(on) {
   document.body.classList.toggle('menu-collapsed', !!on)
   localStorage.setItem('menuCollapsed', on ? '1' : '0')
   ctrlTab.textContent = on ? '‹' : '›'
-  ctrlTab.title = on ? 'Show menu (Trends, Dashboard, Settings…)' : 'Hide menu'
+  ctrlTab.title = on ? uiT('bar.showMenu') : uiT('bar.hideMenu')
 }
 setMenuCollapsed(localStorage.getItem('menuCollapsed') === '1')
 ctrlTab.addEventListener('click', () => setMenuCollapsed(!document.body.classList.contains('menu-collapsed')))
@@ -372,7 +380,7 @@ function restoreMenuAfterGame() {
 function setCollapsed(on) {
   document.body.classList.toggle('collapsed', !!on)
   localStorage.setItem('barCollapsed', on ? '1' : '0')
-  $('drag-grip').title = on ? 'Click to expand the bar · drag to move' : 'Drag to move · click to collapse the bar'
+  $('drag-grip').title = on ? uiT('bar.dragExpand') : uiT('bar.dragCollapse')
 }
 setCollapsed(localStorage.getItem('barCollapsed') === '1')
 
@@ -833,7 +841,7 @@ window.lolCoach.onGameData((data) => {
   // Respawn timer overrides coaching text while dead
   const respawn = me?.respawnTimer ?? 0
   if (respawn > 0) {
-    focusText.textContent = `💀 Respawn in ${Math.ceil(respawn)}s`
+    focusText.textContent = `💀 ${uiT('bar.respawnIn', { n: Math.ceil(respawn) })}`
     focusText.style.color = '#5A6A7A'
   }
 
@@ -849,7 +857,7 @@ window.lolCoach.onGameData((data) => {
   if (overlayPrefs.quietClimbMode && respawn <= 0 && state.activeDrill?.title &&
       state.gameTime - state.aiMessageAt >= 8 && !pendingFocusHint &&
       (!state.currentFocus || state.currentFocus.startsWith('Warming') || state.currentFocus.startsWith('CS on pace') || state.currentFocus.startsWith('Last hit'))) {
-    setFocus(`🎯 DRILL: ${state.activeDrill.title}`, false, '#00dec9')
+    setFocus(`🎯 ${uiT('bar.nextDrill')}: ${state.activeDrill.title}`, false, '#00dec9')
   }
   showPlaybookGoal(respawn)
   if (state.justDied && respawn <= 0) state.justDied = false
@@ -1058,9 +1066,9 @@ function updateCS(gameTime, cs, me) {
       const oppCS = opponent.scores?.creepScore ?? 0
       const vsOpp = cs - oppCS
       const vsOppStr = vsOpp >= 0 ? `+${vsOpp}` : String(vsOpp)
-      el.title = `CS vs Target Pace: ${delta >= 0 ? '+' : ''}${delta}\nCS vs Opponent (${opponent.championName}): ${vsOppStr}`
+      el.title = uiT('bar.csVsOpponent', { delta: `${delta >= 0 ? '+' : ''}${delta}`, opp: opponent.championName, vs: vsOppStr })
     } else {
-      el.title = `CS vs Target Pace: ${delta >= 0 ? '+' : ''}${delta}`
+      el.title = uiT('bar.csVsTarget', { delta: `${delta >= 0 ? '+' : ''}${delta}` })
     }
   } else {
     el.textContent = '—'; el.style.color = ''; el.title = ''
@@ -1305,11 +1313,11 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         state.enemyDrakes++
         if (!stale) {
           if (state.enemyDrakes === SOUL_AT - 1) {
-            window.lolCoach.showCenterNotif('🐉 ENEMY SOUL POINT — their next dragon is Dragon Soul', 'urgent')
+            window.lolCoach.showCenterNotif(uiT('bar.soulPoint'), 'urgent')
             playUrgentSound()
             speak('Enemy soul point. Their next dragon is Dragon Soul.', true, { id: 'enemy_soul_point' })
           } else if (state.enemyDrakes === SOUL_AT) {
-            window.lolCoach.showCenterNotif('🐉 Enemy has Dragon Soul', 'urgent')
+            window.lolCoach.showCenterNotif(uiT('bar.enemySoul'), 'urgent')
             playUrgentSound()
             speak('Enemy has Dragon Soul.', true, { id: 'enemy_soul' })
           }
@@ -2235,8 +2243,40 @@ function checkActiveBuffTimers(gameTime) {
 // ── Objective recall window & pocket gold alert ───────────────────────────────
 // ── Loud Coach: spoken + full-screen callouts (Settings → Loud coach) ─────────
 // Decisions live in services/loudCoach.js; this only feeds them live state and plays the result.
+function localizeLoud(c) {
+  if (!window.UILang || coachLang !== 'ko' || !c) return c
+  const p = c.sayParams || {}
+  const OBJ_NAME = { dragon: uiT('loud.objDragon'), baron: uiT('loud.objBaron'), elder: uiT('loud.objElder') }
+  if (c.sayId === 'loud_obj') {
+    const name = OBJ_NAME[p.obj] || p.obj || ''
+    const gold = (c.steps || []).find(s => /Back ·/.test(s))?.match(/Back · (\S+)/)?.[1] || ''
+    return { ...c, kicker: uiT('loud.objKicker', { name, secs: p.s }), title: uiT('loud.objTitle', { name, secs: p.s }),
+      steps: (c.steps || []).map(s => s === 'Push wave' ? uiT('loud.objStepPush') : s === 'Back & buy' ? uiT('loud.objStepBack') : s === 'Group' ? uiT('loud.objStepGroup') : /^Back ·/.test(s) ? uiT('loud.objStepBackGold', { gold }) : s) }
+  }
+  if (c.sayId === 'loud_verdict') {
+    const word = { fight: uiT('loud.fightWordFight'), careful: uiT('loud.fightWordCareful'), wait: uiT('loud.fightWordWait') }[p.v] || p.v
+    const steps = (c.steps || []).map(s => {
+      let m = s.match(/^(\d+) (allies?) dead · (\d+)s$/); if (m) return uiT('loud.fightAllyDead', { n: m[1], s: m[3] })
+      m = s.match(/^(.*) dead (\d+)s$/); if (m) return uiT('loud.fightEnemyDead', { champ: m[1], s: m[2] })
+      m = s.match(/^(.*) (\S+) alive$/); if (m) return uiT('loud.fightFed', { champ: m[1], kd: m[2] })
+      if (s === 'Even fight') return uiT('loud.fightEven')
+      return s
+    })
+    return { ...c, kicker: uiT('loud.fightKicker'), title: uiT('loud.fightTitle', { a: p.a, e: p.e, word }), steps }
+  }
+  if (c.sayId === 'loud_farm') {
+    const n = (c.kicker || '').match(/^(\d+) CS/)?.[1] || ''
+    return { ...c, kicker: uiT('loud.farmKicker', { n }), title: uiT('loud.farmTitle'), steps: [uiT('loud.farmStep1'), uiT('loud.farmStep2')] }
+  }
+  if (c.sayId === 'loud_champ') {
+    const steps = (c.steps || []).map(s => s.startsWith('Try ') ? uiT('loud.champStepTry', { champ: s.slice(4) }) : s === 'Practice in normals' ? uiT('loud.champStepPractice') : s)
+    return { ...c, kicker: uiT('loud.champKicker', { champ: p.champ }), title: uiT('loud.champTitle', { champ: p.champ, w: p.w, l: p.l }), steps }
+  }
+  return c
+}
 function loudCallout(c) {
   if (!c) return
+  c = localizeLoud(c)
   state.loud.lastAt = state.gameTime
   speak(c.say, true, { id: c.sayId, params: c.sayParams })
   window.lolCoach.showCallout?.({ kind: c.kind, color: c.color, kicker: c.kicker, title: c.title, steps: c.steps, duration: c.duration })
@@ -2304,6 +2344,7 @@ function checkLoudCoach(gameTime, me, cs) {
 // 4. Champ-select warning, decided in main from your match history
 window.lolCoach.onLoudChampWarning?.((c) => {
   if (!overlayPrefs.loudCoach || !c) return
+  c = localizeLoud(c)
   speak(c.say, true, { id: c.sayId, params: c.sayParams })
   window.lolCoach.showCallout?.(c)
 })
@@ -2316,7 +2357,7 @@ function checkObjectiveRecallWindow(gameTime, currentGold, me) {
   if (currentGold >= overstayThreshold && gameTime - state.lastOverstayAlertAt >= 120) {
     state.lastOverstayAlertAt = gameTime
     const goldStr = `${Math.floor(currentGold / 100) * 100}g`
-    setFocus(`💰 ${goldStr}+ unspent gold`, false)
+    setFocus(uiT('bar.unspentGold', { gold: goldStr }), false)
   }
 
   if (currentGold < 1100) return
@@ -2331,7 +2372,7 @@ function checkObjectiveRecallWindow(gameTime, currentGold, me) {
     if (left >= 42 && left <= 55 && !state.pocketGoldAlerted.has(obj.key)) {
       state.pocketGoldAlerted.add(obj.key)
       const goldStr = `${Math.floor(currentGold / 100) * 100}g`
-      pushAlert(`💰 ${goldStr}+ unspent — ${Math.round(left)}s to ${obj.label} (reset window)`, 'macro', 'warning')
+      pushAlert(uiT('bar.pocketGold', { gold: goldStr, left: Math.round(left), label: obj.label }), 'macro', 'warning')
       return
     }
   }

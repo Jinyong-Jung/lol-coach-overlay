@@ -14,19 +14,19 @@
 <div id="app">
 
   <div id="header">
-    <span id="header-label">Battle Log</span>
+    <span id="header-label" data-i18n="common.log">Battle Log</span>
     <div id="tab-bar" role="tablist" aria-label="Battle Log views">
-      <button class="tab-btn active" data-tab="matches" id="tab-matches" role="tab" aria-selected="true" aria-controls="log-list" title="Matches (Ctrl+1)">Matches</button>
-      <button class="tab-btn" data-tab="trends" id="tab-trends" role="tab" aria-selected="false" aria-controls="trends-view" tabindex="-1" title="Trends (Ctrl+2)">Trends</button>
+      <button class="tab-btn active" data-tab="matches" id="tab-matches" role="tab" aria-selected="true" aria-controls="log-list" data-i18n-title="battlelog.matchesTitle" title="Matches (Ctrl+1)" data-i18n="battlelog.matches">Matches</button>
+      <button class="tab-btn" data-tab="trends" id="tab-trends" role="tab" aria-selected="false" aria-controls="trends-view" tabindex="-1" data-i18n-title="battlelog.trendsTitle" title="Trends (Ctrl+2)" data-i18n="battlelog.trends">Trends</button>
     </div>
     <div id="header-actions">
-      <button id="btn-clear-all" style="display:none">Clear all</button>
-      <button id="btn-close" aria-label="Close Battle Log" title="Close (Esc)">✕</button>
+      <button id="btn-clear-all" style="display:none" data-i18n="battlelog.clearAll">Clear all</button>
+      <button id="btn-close" aria-label="Close Battle Log" data-i18n-title="battlelog.closeTitle" title="Close (Esc)">✕</button>
     </div>
   </div>
 
   <div id="log-list" tabindex="-1" role="tabpanel" aria-labelledby="tab-matches">
-    <div id="empty-state">Loading your games…</div>
+    <div id="empty-state" data-i18n="battlelog.loading">Loading your games…</div>
   </div>
 
   <div id="trends-view" class="hidden" role="tabpanel" aria-labelledby="tab-trends"></div>
@@ -34,6 +34,7 @@
   <div id="action-bar" class="hidden" role="status" aria-live="polite"></div>
 
 </div>
+<script src="services/uiLang.js"></script>
 <script src="battle-log.js"></script>
 </body>
 </html>

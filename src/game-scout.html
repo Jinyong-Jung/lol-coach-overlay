@@ -14,21 +14,22 @@
 <div id="app">
 
   <div id="header">
-    <span id="header-label">Match scout</span>
+    <span id="header-label" data-i18n="scout.title">Match scout</span>
     <button id="btn-close">✕</button>
   </div>
 
   <div id="body">
-    <div class="team-header ally-header">▲ ALLIES</div>
+    <div class="team-header ally-header" data-i18n="scout.allies">▲ ALLIES</div>
     <div id="ally-grid" class="team-grid"></div>
 
-    <div class="team-header enemy-header">▲ ENEMIES</div>
+    <div class="team-header enemy-header" data-i18n="scout.enemies">▲ ENEMIES</div>
     <div id="enemy-grid" class="team-grid"></div>
   </div>
 
   <div id="match-tooltip" class="hidden"></div>
 
 </div>
+<script src="services/uiLang.js"></script>
 <script src="game-scout.js"></script>
 </body>
 </html>

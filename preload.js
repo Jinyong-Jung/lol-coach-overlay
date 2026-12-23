@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('lolCoach', {
   barDragMove:      (dx, dy) => ipcRenderer.send('bar-drag-move', { dx, dy }),
   barDragEnd:       ()       => ipcRenderer.send('bar-drag-end'),
   getOverlayState:  ()   => ipcRenderer.invoke('get-overlay-state'),
+  getUiLang: () => ipcRenderer.invoke('get-ui-lang'),
+  onUiLang: (cb) => ipcRenderer.on('ui-lang', (_, l) => cb(l)),
   notifyTtsMuted:   (m)  => ipcRenderer.send('set-tts-state', m),
   closeWindow:      () => ipcRenderer.send('close-window'),
   minimizeWindow:   () => ipcRenderer.send('minimize-window'),

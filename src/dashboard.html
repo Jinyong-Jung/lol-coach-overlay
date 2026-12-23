@@ -14,18 +14,18 @@
 <div id="app">
 
   <div id="header">
-    <span id="header-label">Dashboard</span>
+    <span id="header-label" data-i18n="common.dashboard">Dashboard</span>
     <button id="btn-close">✕</button>
   </div>
 
   <div id="body">
-    <div id="waiting-msg">Waiting for a match…</div>
+    <div id="waiting-msg" data-i18n="dashboard.waiting">Waiting for a match…</div>
 
     <div id="content" class="hidden">
       <div class="row-2">
         <div class="card" id="jg-card">
           <span id="jg-dot">●</span>
-          <span id="jg-text">detecting…</span>
+          <span id="jg-text" data-i18n="dashboard.detecting">detecting…</span>
         </div>
         <div class="card" id="cs-card">
           <span id="cs-text">—</span>
@@ -39,13 +39,13 @@
       </div>
 
       <div class="card" id="enemy-cd-card">
-        <div id="enemy-cd-title">Enemy cooldowns · estimates only</div>
+        <div id="enemy-cd-title" data-i18n="dashboard.enemyCdTitle">Enemy cooldowns · estimates only</div>
         <div id="enemy-cd-list"></div>
-        <div id="enemy-cd-note">? = cast not observed · ~ = Data Dragon base CD at enemy level · * = estimated from last seen cast · 💀 = API respawn timer</div>
+        <div id="enemy-cd-note" data-i18n="dashboard.enemyCdNote">? = cast not observed · ~ = Data Dragon base CD at enemy level · * = estimated from last seen cast · 💀 = API respawn timer</div>
       </div>
 
       <div class="card" id="focus-card">
-        <span id="focus-text">Warming up…</span>
+        <span id="focus-text" data-i18n="dashboard.warmingUp">Warming up…</span>
       </div>
 
       <div class="card hidden" id="allin-card">
@@ -67,7 +67,7 @@
       </div>
 
       <div class="card hidden" id="ward-card">
-        <span id="ward-heading">👁 Enemy wards (estimated)</span>
+        <span id="ward-heading" data-i18n="dashboard.wardHeading">👁 Enemy wards (estimated)</span>
         <div id="ward-list"></div>
       </div>
 
@@ -79,6 +79,7 @@
 
 </div>
 <script src="services/enemyWards.js"></script>
+<script src="services/uiLang.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>
