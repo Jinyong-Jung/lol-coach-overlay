@@ -60,6 +60,54 @@ window.dashboard.onData((data) => {
     allinCard.classList.add('hidden')
   }
 
+  // Risk score: heuristic only. Reasons say what drove it; "positions not
+  // reported" is shown as-is when the API gives no enemy coordinates.
+  const riskCard = $('risk-card')
+  if (riskCard && data.risk) {
+    const g = $('risk-grade')
+    g.textContent = data.risk.dead ? 'DEAD' : `${data.risk.grade} ${data.risk.score}`
+    g.className = `risk-${data.risk.grade.toLowerCase()}`
+    $('risk-reasons').textContent = (data.risk.reasons || []).join(' · ')
+    riskCard.classList.remove('hidden')
+  } else if (riskCard) {
+    riskCard.classList.add('hidden')
+  }
+
+  // Spacing: live positions only. Stale entries are labelled last-seen, never
+  // presented as current; unknown entries are omitted rather than guessed.
+  const distCard = $('distance-card')
+  const threats = Array.isArray(data.distances) ? data.distances : []
+  const inRange = threats.filter((t) => t.inRange === true)
+  const live = threats.filter((t) => t.distance != null && t.threat !== 'dead')
+    .sort((a, b) => a.distance - b.distance)
+  const stale = threats.filter((t) => t.stale)
+  if (distCard) {
+    if (inRange.length) {
+      $('distance-text').textContent = '⚠ ' + inRange.map((t) => `${t.champion} in range (${t.distance}u, keep ${t.safeDistance}u+)`).join(' · ')
+      distCard.classList.remove('hidden')
+    } else if (live.length) {
+      $('distance-text').textContent = `Nearest: ${live[0].champion} ${live[0].distance}u${stale.length ? ` · last seen: ${stale.map((t) => `${t.champion} (${t.ageSec}s ago)`).join(', ')}` : ''}`
+      distCard.classList.remove('hidden')
+    } else if (stale.length) {
+      $('distance-text').textContent = `Last seen: ${stale.map((t) => `${t.champion} (${t.ageSec}s ago)`).join(', ')} — positions not reported`
+      distCard.classList.remove('hidden')
+    } else {
+      distCard.classList.add('hidden')
+    }
+  }
+
+  // Jungle location is always an ESTIMATE (schedule + last-seen heuristics).
+  const jungleCard = $('jungle-card')
+  if (jungleCard && data.jungle?.estimate) {
+    const j = data.jungle
+    const zones = (j.zones || []).map((z) => `${z.label} (${z.basis})`).join(', ') || 'no zone estimate'
+    const due = (j.camps || []).filter((c) => c.dueSoon).map((c) => c.label)
+    $('jungle-text').textContent = `ESTIMATE — ${j.label} · likely: ${zones}${due.length ? ` · camps due soon: ${due.join(', ')}` : ''} (schedule only, not observed)`
+    jungleCard.classList.remove('hidden')
+  } else if (jungleCard) {
+    jungleCard.classList.add('hidden')
+  }
+
   const feedList = $('feed-list')
   const alerts = data.alerts ?? []
   feedList.innerHTML = alerts.map(a => `

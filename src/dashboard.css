@@ -145,6 +145,15 @@ html, body {
   font-weight: 700;
 }
 
+#risk-grade { font-weight: 700; flex-shrink: 0; }
+#risk-grade.risk-safe { color: var(--green); }
+#risk-grade.risk-cautious { color: var(--gold); }
+#risk-grade.risk-danger { color: var(--red); }
+#risk-grade.risk-dead { color: var(--text-muted); }
+#risk-reasons { color: var(--text-muted); min-width: 0; }
+#distance-card, #jungle-card { color: var(--text-muted); font-size: clamp(10px, 2.2vw, 12px); }
+#distance-card { border-color: rgba(255, 77, 109, 0.25); }
+
 /* ── Scrolling feed — takes remaining space ── */
 #feed-card {
   flex: 1;

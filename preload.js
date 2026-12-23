@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('lolCoach', {
   getChampKit:         ()       => ipcRenderer.invoke('get-champ-kit'),
   getChampIntel:       (opts)   => ipcRenderer.invoke('get-champ-intel', opts),
   onChampIntelUpdated: (cb)     => ipcRenderer.on('champ-intel-updated', (_, s) => cb(s)),
+  onThreatRanges:      (cb)     => ipcRenderer.on('threat-ranges', (_, table) => cb(table)),
   onFinalEvents:       (cb)    => ipcRenderer.on('final-events', (_, data) => cb(data)),
   toggleDashboard:     ()       => ipcRenderer.send('toggle-dashboard'),
   sendDashboardUpdate: (payload) => ipcRenderer.send('dashboard-update', payload),

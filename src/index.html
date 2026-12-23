@@ -78,6 +78,14 @@
 
       <div class="bar-divider" id="div-drake"></div>
 
+      <!-- Risk zone: heuristic SAFE/CAREFUL/DANGER + first reason (see services/threatAssessment.js) -->
+      <div id="risk-zone">
+        <span id="risk-grade">—</span>
+        <span id="risk-reason"></span>
+      </div>
+
+      <div class="bar-divider" id="div-risk"></div>
+
       <!-- Coaching zone -->
       <div id="coaching-zone">
         <div id="focus-text">Warming up...</div>
@@ -98,6 +106,7 @@
 <script src="data/eventHandlers.js"></script>
 <script src="services/championIntel.js"></script>
 <script src="services/loudCoach.js"></script>
+<script src="services/threatAssessment.js"></script>
 <script src="services/voiceLines.js"></script>
 <script src="renderer.js"></script>
 </body>
