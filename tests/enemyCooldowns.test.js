@@ -67,3 +67,20 @@ test('formatRows shows R + summoner spells with the unknown marker', () => {
   const rows = EC.estimateEnemies({ players: [me, zed], me, gameTime: 600, ...TABLES })
   assert.deepEqual(EC.formatRows(rows), ['Zed (MIDDLE) L11 · R ? (~85s) · Flash ? (~300s) · Ignite ? (~90s)'])
 })
+
+test('formatBarChips: unknown base, dead respawn, locked ult, estimated cast', () => {
+  const rows = EC.estimateEnemies({ players: [me, zed], me, gameTime: 600, ...TABLES })
+  assert.deepEqual(EC.formatBarChips(rows), [{
+    champion: 'Zed', position: 'MIDDLE', isDead: false, respawnTimer: 0,
+    text: 'R?~85s Fl?~300s Ig?~90s',
+    title: 'Zed (MIDDLE) L11 · R ? (~85s) · Flash ? (~300s) · Ignite ? (~90s)',
+  }])
+  const [dead] = EC.formatBarChips(EC.estimateEnemies({ players: [me, { ...zed, isDead: true, respawnTimer: 19.2 }], me, gameTime: 600, ...TABLES }))
+  assert.equal(dead.isDead, true); assert.equal(dead.respawnTimer, 20)
+  const [est] = EC.formatBarChips(EC.estimateEnemies({ players: [me, zed], me, gameTime: 630, ...TABLES, casts: { 'zed|R': 600 } }))
+  assert.equal(est.text, 'R55s* Fl?~300s Ig?~90s')
+  const [locked] = EC.formatBarChips(EC.estimateEnemies({ players: [me, { ...zed, level: 4 }], me, gameTime: 120, ...TABLES }))
+  assert.equal(locked.text, 'RLv6+ Fl?~300s Ig?~90s')
+  assert.deepEqual(EC.formatBarChips([]), [])
+  assert.deepEqual(EC.formatBarChips(EC.estimateEnemies({ players: [me, zed], me, gameTime: 600, championCooldowns: {}, summonerCooldowns: {} }))[0].text, 'R? Fl? Ig?')
+})

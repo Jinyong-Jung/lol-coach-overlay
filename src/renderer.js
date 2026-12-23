@@ -613,6 +613,29 @@ window.lolCoach.getVersion().then(v => {
 
 // ── Window controls already wired above in controls hover zone ───────────────
 
+// Enemy cooldown chips on the bar: same rows/notation as the dashboard card
+// (R + summoner spells only; ? = cast not observed, ~ = Data Dragon base CD
+// at enemy level, * = estimated from a last seen cast). No input buttons:
+// nothing is recorded by hand, and no value is shown as a true cooldown.
+function renderEnemyCooldownBar(rows) {
+  const zone = $('enemy-cd-zone')
+  const list = $('enemy-cd-list')
+  if (!zone || !list) return
+  const chips = window.EnemyCooldowns ? window.EnemyCooldowns.formatBarChips(rows || []) : []
+  list.replaceChildren()
+  for (const chip of chips) {
+    const el = document.createElement('span')
+    el.className = `enemy-cd-chip${chip.isDead ? ' dead' : ''}`
+    el.title = chip.title
+    const name = document.createElement('span')
+    name.className = 'cd-champ'
+    name.textContent = chip.champion
+    el.append(name, document.createTextNode(` ${chip.text}${chip.isDead ? ` 💀${chip.respawnTimer}s` : ''}`))
+    list.appendChild(el)
+  }
+  zone.classList.toggle('hidden', !chips.length)
+}
+
 // ── IPC: game data ────────────────────────────────────────────────────────────
 window.lolCoach.onGameData((data) => {
   if (!data?.gameData) return
@@ -676,13 +699,6 @@ window.lolCoach.onGameData((data) => {
 
   state.gameTime   = gameData.gameTime
   state.allPlayers = allPlayers
-  // Enemy R + summoner spells: API has no cooldowns, so base-only estimates.
-  // Window.EnemyCooldowns is loaded by index.html; main sends Data Dragon tables.
-  state.enemyCooldownRows = window.EnemyCooldowns?.estimateEnemies({
-    players: allPlayers, me, gameTime: gameData.gameTime,
-    championCooldowns: data.enemyCooldownTables?.champions || {},
-    summonerCooldowns: data.enemyCooldownTables?.summoners || {},
-  }) || []
   state.currentGold = activePlayer.currentGold ?? 0
 
   if (state.gamePlanShowing && gameData.gameTime > 15) {
@@ -693,6 +709,14 @@ window.lolCoach.onGameData((data) => {
   const activeName = activePlayer?.summonerName || activePlayer?.riotId || activePlayer?.riotIdGameName || state.activeName
   if (activeName && !state.activeName) state.activeName = activeName
   const me      = findMe(allPlayers, activePlayer)
+  // Enemy R + summoner spells: API has no cooldowns, so base-only estimates.
+  // Window.EnemyCooldowns is loaded by index.html; main sends Data Dragon tables.
+  state.enemyCooldownRows = window.EnemyCooldowns?.estimateEnemies({
+    players: allPlayers, me, gameTime: gameData.gameTime,
+    championCooldowns: data.enemyCooldownTables?.champions || {},
+    summonerCooldowns: data.enemyCooldownTables?.summoners || {},
+  }) || []
+  renderEnemyCooldownBar(state.enemyCooldownRows)
   const cs      = me?.scores?.creepScore ?? 0
   const kills   = me?.scores?.kills      ?? 0
   const deaths  = me?.scores?.deaths     ?? 0
@@ -844,6 +868,8 @@ function broadcastDashboard() {
 }
 
 window.lolCoach.onGameNotRunning(() => {
+  state.enemyCooldownRows = []
+  renderEnemyCooldownBar([])
   if (state.running) {
     // Feature 5: Post-game recap — show before resetting
     showPostGameRecap()

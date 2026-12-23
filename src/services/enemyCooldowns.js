@@ -118,6 +118,29 @@
     return rows
   }
 
+  const abbrev = (name) => { const s = String(name || ''); return s ? s[0].toUpperCase() + (s[1] || '').toLowerCase() : '?' }
+  const compactValue = (e) => {
+    if (e.status === 'locked') return `Lv${e.unlockLevel || 6}+`
+    if (e.status === 'estimated') return `${e.remaining}s*`
+    if (e.status === 'ready') return 'ready*'
+    if (e.status === 'unknown' && e.baseCooldown) return `?~${Math.round(e.baseCooldown)}s`
+    return '?'
+  }
+
+  /** Compact bar chips: same R + summoner-spell values and ?/~/* notation as formatRows, abbreviated. */
+  function formatBarChips(rows = []) {
+    return rows.map((r) => {
+      const ult = r.abilities.find((a) => a.slot === 'R')
+      const parts = [`R${compactValue(ult || { status: 'unknown' })}`]
+      for (const sp of r.summonerSpells) parts.push(`${abbrev(sp.name || `Summoner ${sp.slot}`)}${compactValue(sp)}`)
+      return {
+        champion: r.champion || '?', position: r.position || '', isDead: !!r.isDead,
+        respawnTimer: Number.isFinite(r.respawnTimer) ? (r.isDead ? Math.max(1, Math.ceil(r.respawnTimer)) : Math.ceil(r.respawnTimer)) : 0,
+        text: parts.join(' '), title: formatRows([r])[0],
+      }
+    })
+  }
+
   /** Dashboard lines: R + summoner spells only. `?` = unobserved, `~` = base CD, `*` = estimated from a seen cast. */
   function formatRows(rows = []) {
     return rows.map((r) => {
@@ -129,5 +152,5 @@
     })
   }
 
-  return { SLOTS, UNLOCK_LEVEL, norm, extractChampionCooldowns, extractSummonerCooldowns, baseCooldown, summonerBaseCooldown, estimateEnemies, formatRows }
+  return { SLOTS, UNLOCK_LEVEL, norm, extractChampionCooldowns, extractSummonerCooldowns, baseCooldown, summonerBaseCooldown, estimateEnemies, formatRows, formatBarChips }
 })
