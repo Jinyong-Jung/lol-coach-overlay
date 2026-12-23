@@ -282,11 +282,13 @@ function getOverlayPrefs() {
     learningMode: learningModeSetting(cfg),
     coachLanguage: coachLanguage(cfg),
     localChamps: localNames?.lang === coachLanguage(cfg) ? localNames.champs : null,
+    localItems: localNames?.lang === coachLanguage(cfg) ? localNames.items : null,
   }
 }
 
 // Coach language: what the AI writes in, and which installed Windows voice reads it.
-// Fixed alerts (timers, jungler, Loud Coach) stay in English for now.
+// Fixed alerts (timers, jungler, Loud Coach) go through services/uiLang.js (alert.*),
+// so `ko` renders them in Korean and every other language falls back to English.
 const COACH_LANGS = {
   en: 'English', ko: 'Korean', es: 'Spanish', pt: 'Brazilian Portuguese', fr: 'French', de: 'German',
   it: 'Italian', pl: 'Polish', tr: 'Turkish', ru: 'Russian', ja: 'Japanese', zh: 'Simplified Chinese',
@@ -1213,7 +1215,7 @@ function ensureIntel({ me, role, others }) {
   if (!calls.length) return Promise.resolve(null)
 
   const run = async (call) => {
-    const req = Intel.buildRequest(call, patch)
+    const req = Intel.buildRequest(call, patch, coachLanguage())
     const reply = await callAIWithSearch({ ...req, timeoutMs: 45000 })
     const { store: next, added } = Intel.mergeReply(loadIntelStore(), call, reply, patch || 'unknown')
     intelStore = next

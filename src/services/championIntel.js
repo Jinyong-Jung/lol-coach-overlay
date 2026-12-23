@@ -154,7 +154,7 @@
     'Never invent abilities; if a champion was reworked recently, use the new kit. Every text field is at most 20 words.',
   ].join(' ')
 
-  function buildRequest({ playbook, cards }, patch) {
+  function buildRequest({ playbook, cards }, patch, lang = 'en') {
     const parts = []
     if (playbook) {
       parts.push(
@@ -178,6 +178,10 @@
       )
     }
     parts.push(`Current patch: ${patch || 'latest'}. Reply with one JSON object holding ${[playbook && '"playbook"', cards.length && '"cards"'].filter(Boolean).join(' and ')}.`)
+    if (lang && lang !== 'en') {
+      const name = { ko: 'Korean', ja: 'Japanese', zh: 'Simplified Chinese', es: 'Spanish', pt: 'Brazilian Portuguese', fr: 'French', de: 'German', it: 'Italian', pl: 'Polish', tr: 'Turkish', ru: 'Russian', vi: 'Vietnamese', th: 'Thai' }[lang]
+      if (name) parts.push(`Write every text field (identity, notes, combo, laning, roaming, teamfight, mistakes, goal text, strengths, weaknesses, respect, beat, withTip) in ${name}. Keep JSON keys in English, and keep champion names used as card keys and as a value on their own in English (they are parsed). In sentences, use the official ${name} League of Legends client names for champions, items, abilities and objectives, never English names.`)
+    }
     const maxTokens = (playbook ? 420 : 0) + cards.length * 170 + 60
     return { systemText: SYSTEM_PROMPT, userText: parts.join('\n'), maxTokens }
   }
@@ -275,10 +279,10 @@
     if (p) {
       for (const s of p.spikes) {
         if (s.level && prev.myLevel < s.level && curr.myLevel >= s.level) {
-          out.push({ key: `me-L${s.level}`, kind: 'my-spike', pri: s.level === 6 ? 'urgent' : 'warning', msg: `📘 Level ${s.level}: ${s.note}` })
+          out.push({ key: `me-L${s.level}`, kind: 'my-spike', pri: s.level === 6 ? 'urgent' : 'warning', msg: `📘 Level ${s.level}: ${s.note}`, i18nKey: 'alert.intel.myLevel', params: { level: s.level, note: s.note } })
         }
         if (s.item && prev.myBigItems < s.item && curr.myBigItems >= s.item) {
-          out.push({ key: `me-item${s.item}`, kind: 'my-spike', pri: 'warning', msg: `📘 Item ${s.item} done: ${s.note}` })
+          out.push({ key: `me-item${s.item}`, kind: 'my-spike', pri: 'warning', msg: `📘 Item ${s.item} done: ${s.note}`, i18nKey: 'alert.intel.myItem', params: { item: s.item, note: s.note } })
         }
       }
     }
@@ -290,15 +294,15 @@
       if (now.team === 'enemy' && (now.lane || now.jungle)) {
         for (const s of c.spikes) {
           if (s.level && before.level < s.level && now.level >= s.level) {
-            out.push({ key: `${norm(name)}-L${s.level}`, kind: 'enemy-spike', pri: 'warning', msg: `⚠ Enemy ${c.champion} hit ${s.level}: ${s.note}` })
+            out.push({ key: `${norm(name)}-L${s.level}`, kind: 'enemy-spike', pri: 'warning', msg: `⚠ Enemy ${c.champion} hit ${s.level}: ${s.note}`, i18nKey: 'alert.intel.enemyLevel', params: { champ: c.champion, level: s.level, note: s.note } })
           }
           if (s.item && before.bigItems < s.item && now.bigItems >= s.item) {
-            out.push({ key: `${norm(name)}-item${s.item}`, kind: 'enemy-spike', pri: 'warning', msg: `⚠ Enemy ${c.champion} finished item ${s.item}: ${s.note}` })
+            out.push({ key: `${norm(name)}-item${s.item}`, kind: 'enemy-spike', pri: 'warning', msg: `⚠ Enemy ${c.champion} finished item ${s.item}: ${s.note}`, i18nKey: 'alert.intel.enemyItem', params: { champ: c.champion, item: s.item, note: s.note } })
           }
         }
       }
       if (now.team === 'ally' && (now.jungle || now.partner) && before.level < 6 && now.level >= 6 && c.withTip) {
-        out.push({ key: `${norm(name)}-ally6`, kind: 'ally-combo', pri: 'normal', msg: `🤝 ${c.champion} has their ultimate: ${c.withTip}` })
+        out.push({ key: `${norm(name)}-ally6`, kind: 'ally-combo', pri: 'normal', msg: `🤝 ${c.champion} has their ultimate: ${c.withTip}`, i18nKey: 'alert.intel.allyUlt', params: { champ: c.champion, tip: c.withTip } })
       }
     }
     return out

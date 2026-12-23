@@ -25,6 +25,32 @@ let bestVoice = null
 let voicePrefs = { name: '', langName: '', rate: 1.06, volume: 0.95 }
 let coachLang = 'en'   // language the AI coach writes in (Settings → Coach language)
 const uiT = (k, p) => window.UILang?.t(coachLang, k, p) ?? k
+let localItems = null // { English item name: name in the coach language } from Data Dragon
+// Official local names for on-screen alerts (champions / items); English when
+// the coach language has no local name loaded yet.
+const locChamp = (n) => localChamps?.[n] || n
+const locItem = (n) => localItems?.[n] || n
+// Objective names in the coach language (ko only for now; others fall back to
+// the English names used by the fixed alerts).
+function objName(key) {
+  if (coachLang === 'ko') return { dragon: '드래곤', elder: '장로 드래곤', baron: '내셔 남작', grubs: '공허 유충', herald: '협곡의 전령', scuttle: '스컹클러' }[key] || key
+  return { dragon: 'Dragon', elder: 'Elder Dragon', baron: 'Baron', grubs: 'Void Grubs', herald: 'Rift Herald', scuttle: 'Scuttler' }[key] || key
+}
+function laneUi(lane) {
+  if (coachLang !== 'ko') return lane
+  return { top: '톱', mid: '미드', bot: '봇', lane: '라인', Top: '톱', Mid: '미드', Bot: '봇', Support: '서포터', 'Enemy laner': '적 라이너' }[lane] || lane
+}
+function roleUi(role) {
+  if (coachLang !== 'ko') return role
+  return { Mid: '미드', Top: '톱', Bot: '봇' }[role] || role
+}
+// Focus text that means "nothing urgent right now" (early CS / idle hints) —
+// in both languages, since the text may have been set before a language switch.
+function isIdleFocusText(text) {
+  if (!text) return true
+  const probes = ['Warming', 'CS on pace', 'Last hit', window.UILang?.t('ko', 'alert.early.onPace'), window.UILang?.t('ko', 'common.warmingUp')]
+  return probes.some((p) => p && text.startsWith(p))
+}
 function applyUiLang() {
   if (window.UILang) window.UILang.applyStatic(document, coachLang)
   setMenuCollapsed(document.body.classList.contains('menu-collapsed'))
@@ -317,6 +343,7 @@ function applyBarPrefs(p) {
   if (typeof p.coachLanguage === 'string' && p.coachLanguage !== coachLang) { coachLang = p.coachLanguage; applyUiLang() }
   else if (typeof p.coachLanguage === 'string') applyUiLang()
   localChamps = p.localChamps || null
+  localItems = p.localItems || null
   if (Number.isFinite(p.barOpacity)) applyOpacity(p.barOpacity)
   else window.lolCoach.setBarOpacity?.(opacityValue)
   overlayPrefs.barParts = { jg: true, cs: true, drake: true, coach: true, ...(p.barParts || {}) }
@@ -1117,12 +1144,12 @@ function updateDrakeDisplay() {
 
 // ── Early game focus ─────────────────────────────────────────────────────────
 function updateEarlyFocus(gameTime, cs) {
-  if (gameTime < 90) { setFocus('Early CS: 6 minions are worth about one kill in gold', false); return }
+  if (gameTime < 90) { setFocus(uiT('alert.early.csValue'), false); return }
   const target = state.targetCS || 7.0
   const deficit = Math.floor((gameTime / 60) * target) - cs
-  if      (deficit <= 5)  setFocus('CS on pace', false)
-  else if (deficit <= 15) setFocus(`${deficit} CS behind pace`, false)
-  else                    setFocus(`${deficit} CS behind target`, true)
+  if      (deficit <= 5)  setFocus(uiT('alert.early.onPace'), false)
+  else if (deficit <= 15) setFocus(uiT('alert.early.behindPace', { n: deficit }), false)
+  else                    setFocus(uiT('alert.early.behindTarget', { n: deficit }), true)
 }
 
 // Pending non-urgent hint to show once AI message lock expires
@@ -1207,7 +1234,9 @@ function checkTimeline(gameTime) {
 
       let msg = alert.msg
       if (alert.time === 5 && state.targetCS && state.targetCS !== 7.0) {
-        msg = `Focus CS — target ${state.targetCS.toFixed(1)}+ per minute`
+        msg = uiT('alert.csTarget', { target: state.targetCS.toFixed(1) })
+      } else if (alert.key) {
+        msg = uiT(alert.key, alert.clock ? { clock: alert.clock } : undefined)
       }
 
       if (ALERT_CATS.has(alert.cat)) {
@@ -1232,20 +1261,21 @@ function checkRespawnAlerts(gameTime) {
   if (dSpawn > 300) {
     const dLeft = dSpawn - gameTime
     const d30 = `d-${dSpawn}-30`, d15 = `d-${dSpawn}-15`, d0 = `d-${dSpawn}-0`
-    const dName = state.nextDragonIsElder ? 'Elder Dragon' : 'Dragon'
+    const dIsElder = state.nextDragonIsElder
+    const dName = objName(dIsElder ? 'elder' : 'dragon')
     // Swiftplay's fixed 15:00 Elder is announced by the timeline already
     const fixedElder = state.isSwiftplay && dSpawn === SWIFT_ELDER_AT
     if (!fixedElder && !state.respawnAlerted.has(d30) && dLeft <= 30 && dLeft > 15) {
       state.respawnAlerted.add(d30)
-      pushAlert(`🐉 ${dName} spawns in 30s`, 'objective', 'warning')
+      pushAlert(uiT(dIsElder ? 'alert.respawn.elderIn' : 'alert.respawn.dragonIn', { secs: 30 }), 'objective', 'warning')
     }
     if (!fixedElder && !state.respawnAlerted.has(d15) && dLeft <= 15 && dLeft > 0) {
       state.respawnAlerted.add(d15)
-      pushAlert(`🐉 ${dName} spawns in 15s`, 'objective', 'warning')
+      pushAlert(uiT(dIsElder ? 'alert.respawn.elderIn' : 'alert.respawn.dragonIn', { secs: 15 }), 'objective', 'warning')
     }
     if (!fixedElder && !state.respawnAlerted.has(d0) && dLeft <= 0) {
       state.respawnAlerted.add(d0)
-      pushAlert(`🐉 ${dName.toUpperCase()} UP`, 'objective', 'urgent')
+      pushAlert(uiT(dIsElder ? 'alert.respawn.elderUp' : 'alert.respawn.dragonUp'), 'objective', 'urgent')
       speak(`${dName} is up`, true, { id: 'obj_up', params: { obj: state.nextDragonIsElder ? 'elder' : 'dragon' } })
     }
   }
@@ -1257,15 +1287,15 @@ function checkRespawnAlerts(gameTime) {
     const b50 = `b-${bSpawn}-50`, b15 = `b-${bSpawn}-15`, b0 = `b-${bSpawn}-0`
     if (!state.respawnAlerted.has(b50) && bLeft <= 50 && bLeft > 35) {
       state.respawnAlerted.add(b50)
-      pushAlert('🟣 Baron respawns in 50s', 'objective', 'warning')
+      pushAlert(uiT('alert.respawn.baronIn', { secs: 50 }), 'objective', 'warning')
     }
     if (!state.respawnAlerted.has(b15) && bLeft <= 15 && bLeft > 0) {
       state.respawnAlerted.add(b15)
-      pushAlert('🟣 Baron respawns in 15s', 'objective', 'warning')
+      pushAlert(uiT('alert.respawn.baronIn', { secs: 15 }), 'objective', 'warning')
     }
     if (!state.respawnAlerted.has(b0) && bLeft <= 0) {
       state.respawnAlerted.add(b0)
-      pushAlert('🟣 BARON NASHOR BACK UP', 'objective', 'urgent')
+      pushAlert(uiT('alert.respawn.baronUp'), 'objective', 'urgent')
       speak('Baron Nashor is back up', true, { id: 'obj_up', params: { obj: 'baron' } })
     }
   }
@@ -1341,7 +1371,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
 
       if (!stale && !killerIsAlly && !isElder) {
         if (state.gameTime > 600 && state.allyDrakes < state.enemyDrakes) {
-          setFocus('Enemy leads drakes — next Dragon is contestable', false)
+          setFocus(uiT('alert.events.drakeLead'), false)
         }
       }
     }
@@ -1354,7 +1384,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
       state.baronBuffAlly  = baronAlly
       if (!stale) {
         if (!baronAlly && state.allyDrakes < 4) {
-          setFocus("Enemy has Baron — Dragon is contestable if it's up", false)
+          setFocus(uiT('alert.events.baronDragon'), false)
         }
       }
     }
@@ -1383,7 +1413,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         state.myStreak++
         if (!stale && state.myStreak === 3 && !state.myStreakAlerted) {
           state.myStreakAlerted = true
-          pushAlert('🔥 3-kill streak active — dying gives shutdown gold', 'macro', 'warning')
+          pushAlert(uiT('alert.events.streak'), 'macro', 'warning')
         }
       } else if (isMeEvent(ev.VictimName, activeName, allPlayers)) {
         state.myStreak = 0
@@ -1407,7 +1437,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
           const lane    = laneMap[pos] ?? (isMeEvent(ev.VictimName, activeName, allPlayers) ? 'lane' : null)
           if (lane) {
             state.jungler.lastSeenSide = `${lane} side`
-            pushAlert(`🗡 JG ganked ${lane}`, 'gank', 'warning')
+            pushAlert(uiT('alert.jg.ganked', { lane: laneUi(lane) }), 'gank', 'warning')
           }
         }
       }
@@ -1473,7 +1503,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         continue
       }
       const alert = handleGameEvent(ev, activeName, allPlayers, myTeam)
-      if (alert) pushAlert(alert.msg, alert.cat, alert.pri)
+      if (alert) pushAlert(alert.key ? uiT(alert.key, alert.params) : alert.msg, alert.cat, alert.pri)
     }
   }
 }
@@ -1486,30 +1516,30 @@ function checkPowerSpikes(level, prevLevel, items, prevItemCount) {
   // When the champion playbook has its own note for a spike, that one speaks instead (see trackIntel)
   const pb = myPlaybook()
   const playbookHas = (lv) => !overlayPrefs.quietClimbMode && !!pb?.spikes.some(s => s.level === lv)
-  if (prevLevel < 6  && level >= 6  && !playbookHas(6))  pushAlert('🔥 Level 6 — ultimate unlocked', 'power', 'urgent')
-  if (prevLevel < 11 && level >= 11 && !playbookHas(11)) pushAlert('🔥 Level 11 — ult rank 2 power spike', 'power', 'warning')
-  if (prevLevel < 16 && level >= 16 && !playbookHas(16)) pushAlert('🔥 Level 16 — max ult, full power', 'power', 'warning')
+  if (prevLevel < 6  && level >= 6  && !playbookHas(6))  pushAlert(uiT('alert.power.level6'), 'power', 'urgent')
+  if (prevLevel < 11 && level >= 11 && !playbookHas(11)) pushAlert(uiT('alert.power.level11'), 'power', 'warning')
+  if (prevLevel < 16 && level >= 16 && !playbookHas(16)) pushAlert(uiT('alert.power.level16'), 'power', 'warning')
   if (items.length > prevItemCount && prevItemCount > 0) {
     const item = items[items.length - 1]
     const nBig = bigItemCount(items)
     const itemNote = !overlayPrefs.quietClimbMode && pb?.spikes.some(s => s.item === nBig)
-    if (item?.price >= 2500 && !itemNote) pushAlert('🛡 Big item completed — power spike', 'power', 'normal')
+    if (item?.price >= 2500 && !itemNote) pushAlert(uiT('alert.power.bigItem'), 'power', 'normal')
   }
 }
 
 // ── Wave hints ───────────────────────────────────────────────────────────────
 const WAVE_HINTS = [
-  { time: 480,  msg: "Before roaming: crash your wave so they can't free farm" },
-  { time: 840,  msg: 'Slow-push = stack 2–3 waves, then shove and take a fight' },
-  { time: 1080, msg: 'Crash waves before any major teamfight or objective' },
-  { time: 1380, msg: 'Keep waves crashed in enemy base when you have Baron buff' },
+  { time: 480,  msg: "Before roaming: crash your wave so they can't free farm", key: 'alert.wave.crashBeforeRoam' },
+  { time: 840,  msg: 'Slow-push = stack 2–3 waves, then shove and take a fight', key: 'alert.wave.slowPush' },
+  { time: 1080, msg: 'Crash waves before any major teamfight or objective', key: 'alert.wave.crashBeforeFight' },
+  { time: 1380, msg: 'Keep waves crashed in enemy base when you have Baron buff', key: 'alert.wave.baronBuffWaves' },
 ]
 
 const SUPPORT_HINTS = [
-  { time: 480,  msg: 'Objective fights incoming — vision around them matters' },
-  { time: 840,  msg: 'River vision matters from here — Control Wards provide it' },
-  { time: 1080, msg: 'Roam mid when ADC shoves — look for picks with JG' },
-  { time: 1380, msg: 'Zone enemies off Baron with vision before your team engages' },
+  { time: 480,  msg: 'Objective fights incoming — vision around them matters', key: 'alert.support.objVision' },
+  { time: 840,  msg: 'River vision matters from here — Control Wards provide it', key: 'alert.support.riverVision' },
+  { time: 1080, msg: 'Roam mid when ADC shoves — look for picks with JG', key: 'alert.support.roamMid' },
+  { time: 1380, msg: 'Zone enemies off Baron with vision before your team engages', key: 'alert.support.zoneBaron' },
 ]
 
 function checkWaveHints(gameTime) {
@@ -1521,7 +1551,7 @@ function checkWaveHints(gameTime) {
       state.shownHints.add(key)
       // Skip if hint is more than 60s stale — avoids coaching about the past
       if (gameTime - h.time > 60) continue
-      setFocus(h.msg, false)
+      setFocus(h.key ? uiT(h.key) : h.msg, false)
     }
   }
 }
@@ -1537,10 +1567,7 @@ function checkVisionReminder(gameTime, me) {
   const expected  = (gameTime / 60) * multiplier
   if (wardScore < expected) {
     state.lastVisionReminderAt = gameTime
-    const msg = isSupport
-      ? `👁 Ward score low (${wardScore})`
-      : `👁 Vision score low`
-    setFocus(msg, false)
+    setFocus(isSupport ? uiT('alert.vision.lowSupport', { score: wardScore }) : uiT('alert.vision.low'), false)
   }
 }
 
@@ -1558,7 +1585,7 @@ function updateJungler(gameTime, allPlayers, myTeam) {
     // Note: game plan (Feature 2) fires first via requestGamePlan() in the team comp block
     // This focus message shows if no game plan was fired (AI not enabled)
     if (!state.gamePlanFired) {
-      setFocus(`Enemy JG: ${j.championName} — first gank ~2:55`, false)
+      setFocus(uiT('alert.jg.firstSeen', { champ: locChamp(j.championName) }), false)
     }
     return
   }
@@ -1570,9 +1597,9 @@ function updateJungler(gameTime, allPlayers, myTeam) {
   state.jungler.isDead = j.isDead
   state.jungler.level  = j.level
 
-  if (!wasDead && j.isDead)               { state.jungler.lastSeenTime = gameTime; pushAlert(`✅ ${state.jungler.champion} is dead`, 'gank', 'normal') }
-  if (wasDead  && !j.isDead && gameTime > 60) { state.jungler.lastSeenTime = gameTime; pushAlert(`⚠ ${state.jungler.champion} respawned`, 'gank', 'warning') }
-  if (prevLvl  < 6 && j.level >= 6)      pushAlert(`⚠ ${state.jungler.champion} hit 6 — gank threat up`, 'gank', 'warning')
+  if (!wasDead && j.isDead)               { state.jungler.lastSeenTime = gameTime; pushAlert(uiT('alert.jg.dead', { champ: locChamp(state.jungler.champion) }), 'gank', 'normal') }
+  if (wasDead  && !j.isDead && gameTime > 60) { state.jungler.lastSeenTime = gameTime; pushAlert(uiT('alert.jg.respawned', { champ: locChamp(state.jungler.champion) }), 'gank', 'warning') }
+  if (prevLvl  < 6 && j.level >= 6)      pushAlert(uiT('alert.jg.hit6', { champ: locChamp(state.jungler.champion) }), 'gank', 'warning')
 
   if (!j.isDead) {
     const unseen      = gameTime - state.jungler.lastSeenTime
@@ -1581,7 +1608,7 @@ function updateJungler(gameTime, allPlayers, myTeam) {
     if (!overlayPrefs.quietClimbMode && unseen > 90 && gameTime > 300) {
       setJunglerThreat('danger')
       if (sinceWarned > 150) {
-        const msg = `⚠ ${state.jungler.champion} missing`
+        const msg = uiT('alert.jg.missing', { champ: locChamp(state.jungler.champion) })
         window.lolCoach.showCenterNotif(msg, 'urgent')
         playUrgentSound()
         speak(`${state.jungler.champion} missing`, true, { id: 'jg_missing', params: { champ: state.jungler.champion } })
@@ -1610,6 +1637,7 @@ function checkObjectiveJgProximity(gameTime, unseen) {
     ]),
     { key: 'dragon', start: state.nextDragonSpawn - 35,  end: state.nextDragonSpawn + 25, label: state.nextDragonIsElder ? 'Elder Dragon' : 'Dragon' },
     { key: 'baron',  start: state.nextBaronSpawn  - 45,  end: state.nextBaronSpawn  + 25, label: 'Baron'       },
+    // labels above stay English for VoiceLines.objKey; on-screen text uses objName(w.key)
   ]
 
   for (const w of windows) {
@@ -1618,7 +1646,7 @@ function checkObjectiveJgProximity(gameTime, unseen) {
     if (gameTime - lastAlert < (w.end - w.start) + 5) continue
     state.objJgAlertedAt[w.key] = gameTime
     setJunglerThreat('warning')
-    pushAlert(`👀 ${state.jungler.champion} unaccounted for — likely near ${w.label}`, 'gank', 'warning')
+    pushAlert(uiT('alert.jg.nearObj', { champ: locChamp(state.jungler.champion), obj: objName(w.key === 'dragon' && state.nextDragonIsElder ? 'elder' : w.key) }), 'gank', 'warning')
     speak(`${state.jungler.champion} unaccounted for, likely near ${w.label}`, false,
       { id: 'jg_near', params: { champ: state.jungler.champion, obj: window.VoiceLines?.objKey(w.label) } })
   }
@@ -1669,7 +1697,7 @@ function checkDistanceWarnings(dist, gameTime) {
     if (state.threatInRange.has(w.champion)) continue
     if (gameTime - (state.threatAlertedAt[w.champion] ?? -999) < 20) continue
     state.threatAlertedAt[w.champion] = gameTime
-    pushAlert(`⚠ ${w.champion} in range (${w.distance}u) — keep ${w.safeDistance}u+`, 'threat', 'warning')
+    pushAlert(uiT('alert.threat.inRange', { champ: locChamp(w.champion), dist: w.distance, safe: w.safeDistance }), 'threat', 'warning')
   }
   state.threatInRange = nowInRange
 }
@@ -1705,10 +1733,10 @@ async function refreshIntel(waitMs = 0) {
 
 window.lolCoach.onChampIntelUpdated?.((s) => {
   const parts = []
-  if (s?.playbook) parts.push(`${s.playbook} playbook`)
-  if (s?.cards?.length) parts.push(`${s.cards.length} scouting card${s.cards.length === 1 ? '' : 's'}`)
+  if (s?.playbook) parts.push(uiT('alert.intel.playbookPart', { champ: locChamp(s.playbook) }))
+  if (s?.cards?.length) parts.push(uiT(s.cards.length === 1 ? 'alert.intel.cardsOne' : 'alert.intel.cardsMany', { n: s.cards.length }))
   if (!parts.length) return
-  pendingIntelNote = `📘 Learned ${parts.join(' + ')} · knows ${s.known} champions`
+  pendingIntelNote = uiT('alert.intel.learned', { parts: parts.join(' + '), known: s.known })
   if (state.running) refreshIntel()
 })
 
@@ -1762,7 +1790,8 @@ function trackIntel(me, allPlayers, level, items, events) {
   for (const m of ChampionIntel.detectMoments(state.intel.store, { me: state.intel.me, role: state.intel.role }, prev, snap)) {
     if (state.intelSeen.has(m.key)) continue
     state.intelSeen.add(m.key)
-    pushAlert(m.msg, 'intel', m.pri)
+    const displayMsg = m.i18nKey ? uiT(m.i18nKey, m.params?.champ ? { ...m.params, champ: locChamp(m.params.champ) } : m.params) : m.msg
+    pushAlert(displayMsg, 'intel', m.pri)
     speak(m.msg.replace(/^[^A-Za-z]+/, ''), m.pri === 'urgent')
     state.intelMoments.push({ time: state.gameTime, msg: m.msg })
   }
@@ -1773,10 +1802,10 @@ function showPlaybookGoal(respawn) {
   const goal = myPlaybook()?.goal
   if (!state.learning || !goal || respawn > 0 || overlayPrefs.quietClimbMode) return
   if (state.gamePlanShowing || state.gameTime - state.aiMessageAt < 8 || pendingFocusHint) return
-  const idle = !state.currentFocus || /^(Warming|CS on pace|Last hit)/.test(state.currentFocus)
+  const idle = isIdleFocusText(state.currentFocus)
   if ((!state.goalShown && state.gameTime >= 25) || (state.goalShown && idle && state.gameTime % 30 < 1)) {
     state.goalShown = true
-    setFocus(`🎯 GOAL: ${goal.text}`, false, '#00dec9')
+    setFocus(uiT('alert.goal.prefix', { text: goal.text }), false, '#00dec9')
   }
 }
 
@@ -1840,9 +1869,9 @@ async function requestGamePlan() {
       window.lolCoach.getMatchupBrief(briefPrompt).then(brief => {
         if (brief) {
           state.matchupBrief = brief
-          pushAlert('✓ Matchup research loaded — coaching grounded in live search', 'info', 'normal')
+          pushAlert(uiT('alert.ai.researchLoaded'), 'info', 'normal')
         } else {
-          pushAlert('⚠ Matchup research unavailable — coaching using general knowledge', 'info', 'normal')
+          pushAlert(uiT('alert.ai.researchUnavailable'), 'info', 'normal')
         }
       })
     }
@@ -2016,10 +2045,10 @@ function checkEnemyRecalls(allPlayers, myTeam, gameTime, myPosition) {
       state.jungler.lastSeenTime = gameTime
       state.jungler.lastSeenSide = 'base (recalled)'
       setJunglerThreat(null)
-      pushAlert('🛍 Enemy jungler recalled', 'gank', 'warning')
+      pushAlert(uiT('alert.recall.jg'), 'gank', 'warning')
     } else {
       const laneLabel = { TOP: 'Top', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }[p.position] ?? 'Enemy laner'
-      pushAlert(`🛍 ${laneLabel} recalled`, 'wave', 'normal')
+      pushAlert(uiT('alert.recall.lane', { lane: laneUi(laneLabel) }), 'wave', 'normal')
     }
   }
 }
@@ -2034,15 +2063,15 @@ function checkEnemyWards(allPlayers, myTeam, gameTime) {
   state.enemyWardPrev = next
   for (const d of detections) {
     state.enemyWards = EnemyWards.capWards([...state.enemyWards, { id: ++state.enemyWardSeq, ...d }])
-    const who = d.championName ? `${d.championName} (${d.playerName})` : d.playerName
-    pushAlert(`👁 적 와드 ${d.kind === 'unknown' ? '신호' : '설치 추정'} — ${who} · ${EnemyWards.KIND_LABEL[d.kind] ?? ''} (위치 미확인)`, 'vision', 'normal')
+    const who = d.championName ? `${locChamp(d.championName)} (${d.playerName})` : d.playerName
+    pushAlert(uiT('alert.ward.detected', { state: d.kind === 'unknown' ? uiT('alert.wardKind.unknown') : uiT('alert.wardKind.' + d.kind), who, kind: uiT('alert.wardKind.' + d.kind) }), 'vision', 'normal')
   }
   // One alert when a stealth ward enters its natural-expiry window
   for (const w of state.enemyWards) {
     if (w.kind !== 'stealth' || !Number.isFinite(w.expiryMin) || state.enemyWardAlerted.has(w.id)) continue
     if (gameTime >= w.detectedAt + w.expiryMin) {
       state.enemyWardAlerted.add(w.id)
-      pushAlert('👁 적 스텔스 와드 소멸 가능 구간 — 직접 제거 여부 미확인', 'vision', 'warning')
+      pushAlert(uiT('alert.ward.expiry'), 'vision', 'warning')
     }
   }
   updateEnemyWardChip(gameTime)
@@ -2093,8 +2122,7 @@ function checkMissingLaners(allPlayers, myTeam, me, gameTime) {
     if (unseen >= threshold && gameTime - alertedAt > threshold) {
       state.missingAlertAt[enemy.summonerName] = gameTime
       const role = enemy.position === 'MIDDLE' ? 'Mid' : enemy.position === 'TOP' ? 'Top' : 'Bot'
-      const msg  = `👁 Enemy ${role} (${enemy.championName}) missing`
-      pushAlert(msg, 'missing', enemy.position === 'MIDDLE' ? 'warning' : 'normal')
+      pushAlert(uiT('alert.missing.laner', { role: roleUi(role), champ: locChamp(enemy.championName) }), 'missing', enemy.position === 'MIDDLE' ? 'warning' : 'normal')
       if (enemy.position === 'MIDDLE') speak(`Enemy mid ${enemy.championName} missing.`, false, { id: 'mid_missing', params: { champ: enemy.championName } })
     }
   }
@@ -2126,23 +2154,16 @@ function checkEnemyPushWindow(allPlayers, myTeam, me, gameTime) {
   const lanerDied = newlyDead.find(p => p.position === me.position)
 
   if (totalDead >= 3) {
-    const msg = state.isARAM
-      ? `${totalDead} enemies down — numbers advantage`
-      : `${totalDead} enemies down — objectives are open`
-    pushAlert(msg, 'push', 'urgent')
+    pushAlert(uiT(state.isARAM ? 'alert.push.enemiesDownAram' : 'alert.push.enemiesDown', { n: totalDead }), 'push', 'urgent')
     speak(state.isARAM ? `${totalDead} enemies down. Numbers advantage.` : `${totalDead} enemies down. Objectives are open.`, true,
       { id: state.isARAM ? 'enemies_down_aram' : 'enemies_down', params: { n: totalDead } })
   } else if (lanerDied && totalDead >= 2) {
-    const msg = state.isARAM
-      ? '2 enemies down'
-      : 'Laner down with backup — objective window open'
-    pushAlert(msg, 'push', 'warning')
+    pushAlert(uiT(state.isARAM ? 'alert.push.twoDownAram' : 'alert.push.twoDown'), 'push', 'warning')
     speak(state.isARAM ? '2 enemies down.' : 'Laner down with backup. Objective window open.', false,
       { id: state.isARAM ? 'two_down_aram' : 'laner_down_backup' })
   } else if (lanerDied) {
     const t = Math.ceil(lanerDied.respawnTimer ?? 0)
-    const tStr = t > 0 ? ` — ${t}s window` : ''
-    pushAlert(`Enemy laner dead${tStr}`, 'push', 'normal')
+    pushAlert(t > 0 ? uiT('alert.push.lanerDeadWindow', { t }) : uiT('alert.push.lanerDead'), 'push', 'normal')
     speak('Enemy laner is dead.', false, { id: 'laner_dead' })
   }
 }
@@ -2157,15 +2178,13 @@ function checkRoamWindows(me, opponent, gameTime) {
   if (isDead) {
     if (respawnTimer > 8 && respawnTimer <= 14 && !state.roamAlerts.has(`respawn-soon-${opponent.summonerName}`)) {
       state.roamAlerts.add(`respawn-soon-${opponent.summonerName}`)
-      const msg = `⚠ Enemy ${opponent.championName} respawning in ${Math.ceil(respawnTimer)}s`
-      pushAlert(msg, 'wave', 'warning')
+      pushAlert(uiT('alert.roam.respawning', { champ: locChamp(opponent.championName), s: Math.ceil(respawnTimer) }), 'wave', 'warning')
       speak(`Enemy ${opponent.championName} respawning in ${Math.ceil(respawnTimer)} seconds.`, false,
         { id: 'opp_respawning', params: { champ: opponent.championName, s: Math.ceil(respawnTimer) } })
     }
   } else {
     if (state.laneOpponentWasDead && !isDead) {
-      const msg = `⚔ Enemy ${opponent.championName} respawned — returning to lane`
-      pushAlert(msg, 'wave', 'normal')
+      pushAlert(uiT('alert.roam.respawned', { champ: locChamp(opponent.championName) }), 'wave', 'normal')
       speak(`Enemy ${opponent.championName} respawned, returning to lane.`, false, { id: 'opp_respawned', params: { champ: opponent.championName } })
       state.roamAlerts.delete(`respawn-soon-${opponent.summonerName}`)
     }
@@ -2176,8 +2195,7 @@ function checkRoamWindows(me, opponent, gameTime) {
 
     const boughtItem = oppItems.some(id => !prevItems.includes(id))
     if (boughtItem && prevItems.length > 0 && !state.laneOpponentWasDead) {
-      const msg = `⚡ Enemy ${opponent.championName} recalled & bought items — possible power spike`
-      pushAlert(msg, 'wave', 'normal')
+      pushAlert(uiT('alert.roam.recalled', { champ: locChamp(opponent.championName) }), 'wave', 'normal')
       speak(`Enemy ${opponent.championName} recalled and bought items.`, false, { id: 'opp_recalled', params: { champ: opponent.championName } })
     }
     state.opponentPrevItems = oppItems
@@ -2221,10 +2239,7 @@ function checkActiveBuffTimers(gameTime) {
     const key = `baron-exp-${state.baronBuffUntil}`
     if (left <= 30 && left > 15 && !state.buffExpiryAlerted.has(key)) {
       state.buffExpiryAlerted.add(key)
-      const msg = state.baronBuffAlly
-        ? '🟣 Allied Baron buff expires in 30s'
-        : '🟣 Enemy Baron buff expires in 30s'
-      pushAlert(msg, 'macro', 'normal')
+      pushAlert(uiT(state.baronBuffAlly ? 'alert.buff.allyBaron' : 'alert.buff.enemyBaron'), 'macro', 'normal')
     }
   }
   if (state.elderBuffUntil > gameTime) {
@@ -2232,10 +2247,7 @@ function checkActiveBuffTimers(gameTime) {
     const key = `elder-exp-${state.elderBuffUntil}`
     if (left <= 30 && left > 15 && !state.buffExpiryAlerted.has(key)) {
       state.buffExpiryAlerted.add(key)
-      const msg = state.elderBuffAlly
-        ? '🐉 Allied Elder buff expires in 30s'
-        : '🐉 Enemy Elder buff expires in 30s'
-      pushAlert(msg, 'macro', 'normal')
+      pushAlert(uiT(state.elderBuffAlly ? 'alert.buff.allyElder' : 'alert.buff.enemyElder'), 'macro', 'normal')
     }
   }
 }
@@ -2269,8 +2281,9 @@ function localizeLoud(c) {
     return { ...c, kicker: uiT('loud.farmKicker', { n }), title: uiT('loud.farmTitle'), steps: [uiT('loud.farmStep1'), uiT('loud.farmStep2')] }
   }
   if (c.sayId === 'loud_champ') {
-    const steps = (c.steps || []).map(s => s.startsWith('Try ') ? uiT('loud.champStepTry', { champ: s.slice(4) }) : s === 'Practice in normals' ? uiT('loud.champStepPractice') : s)
-    return { ...c, kicker: uiT('loud.champKicker', { champ: p.champ }), title: uiT('loud.champTitle', { champ: p.champ, w: p.w, l: p.l }), steps }
+    const champ = locChamp(p.champ)
+    const steps = (c.steps || []).map(s => s.startsWith('Try ') ? uiT('loud.champStepTry', { champ: locChamp(s.slice(4)) }) : s === 'Practice in normals' ? uiT('loud.champStepPractice') : s)
+    return { ...c, kicker: uiT('loud.champKicker', { champ }), title: uiT('loud.champTitle', { champ, w: p.w, l: p.l }), steps }
   }
   return c
 }
@@ -2372,7 +2385,7 @@ function checkObjectiveRecallWindow(gameTime, currentGold, me) {
     if (left >= 42 && left <= 55 && !state.pocketGoldAlerted.has(obj.key)) {
       state.pocketGoldAlerted.add(obj.key)
       const goldStr = `${Math.floor(currentGold / 100) * 100}g`
-      pushAlert(uiT('bar.pocketGold', { gold: goldStr, left: Math.round(left), label: obj.label }), 'macro', 'warning')
+      pushAlert(uiT('bar.pocketGold', { gold: goldStr, left: Math.round(left), label: objName({ 'Dragon': 'dragon', 'Elder Dragon': 'elder', 'Baron': 'baron', 'Void Grubs': 'grubs', 'Rift Herald': 'herald' }[obj.label] || 'dragon') }), 'macro', 'warning')
       return
     }
   }
@@ -2400,9 +2413,9 @@ function checkEnemyKeyItems(allPlayers, myTeam, gameTime) {
       if (isFirstScan && gameTime > 180) continue
 
       if (KEY_DEFENSIVE_ITEMS.test(name)) {
-        pushAlert(`🛡 Enemy ${p.championName} bought ${name}`, 'power', 'warning')
+        pushAlert(uiT('alert.item.bought', { champ: locChamp(p.championName), item: locItem(name) }), 'power', 'warning')
       } else if ((item.price ?? 0) >= 2600) {
-        pushAlert(`⚔ Enemy ${p.championName} completed ${name}`, 'power', 'normal')
+        pushAlert(uiT('alert.item.completed', { champ: locChamp(p.championName), item: locItem(name) }), 'power', 'normal')
       }
     }
   }
@@ -2444,7 +2457,7 @@ function checkFedThreats(allPlayers, myTeam, gameTime) {
       const key = `${p.championName}-fed`
       if (kills >= 4 && kills >= deaths * 2 && !state.fedEnemyAlerted.has(key)) {
         state.fedEnemyAlerted.add(key)
-        pushAlert(`⚠ Fed threat: Enemy ${p.championName} is ${kills}/${deaths}`, 'macro', 'warning')
+        pushAlert(uiT('alert.fed.threat', { champ: locChamp(p.championName), kills, deaths }), 'macro', 'warning')
       }
     }
   }
