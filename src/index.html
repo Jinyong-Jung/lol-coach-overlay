@@ -86,6 +86,13 @@
 
       <div class="bar-divider" id="div-risk"></div>
 
+      <!-- Enemy cooldown zone — R + summoner spells, estimates only (same ?/~/* notation as the dashboard) -->
+      <div id="enemy-cd-zone" class="hidden" title="Enemy R / summoner spells — estimates only: ? = cast not observed, ~ = Data Dragon base CD at enemy level, * = estimated from last seen cast">
+        <div id="enemy-cd-list" aria-label="Enemy cooldown estimates"></div>
+      </div>
+
+      <div class="bar-divider" id="div-enemy-cd"></div>
+
       <!-- Coaching zone -->
       <div id="coaching-zone">
         <div id="focus-text">Warming up...</div>
@@ -107,6 +114,7 @@
 <script src="services/championIntel.js"></script>
 <script src="services/loudCoach.js"></script>
 <script src="services/threatAssessment.js"></script>
+<script src="services/enemyCooldowns.js"></script>
 <script src="services/voiceLines.js"></script>
 <script src="renderer.js"></script>
 </body>

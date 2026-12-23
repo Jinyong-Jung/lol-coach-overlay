@@ -4,8 +4,8 @@
   "description": "League of Legends real-time coaching overlay",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
     "test": "node --test tests/",
+    "start": "electron .",
     "dist": "electron-builder --win --x64",
     "start:ow": "ow-electron .",
     "dist:ow": "ow-electron-builder --win --x64 --publish=never"

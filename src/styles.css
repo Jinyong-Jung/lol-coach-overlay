@@ -225,6 +225,25 @@ body {
 #risk-zone.risk-cautious #risk-grade { color: var(--gold); }
 #risk-zone.risk-danger   #risk-grade { color: var(--red); }
 #risk-zone.risk-danger   { background: rgba(255, 77, 109, 0.07); animation: pulse 1.5s ease-in-out infinite; }
+/* ── Enemy cooldown zone (R + summoner spells, estimates only) ── */
+#enemy-cd-zone {
+  flex: 1 1 0; min-width: 0;
+  display: flex; align-items: center; padding: 6px 10px; overflow: hidden;
+}
+#enemy-cd-zone.hidden { display: none; }
+#enemy-cd-zone.hidden + #div-enemy-cd { display: none; }
+#enemy-cd-list {
+  display: flex; flex-wrap: wrap; gap: 4px 6px;
+  align-content: center; max-height: 100%; overflow: hidden;
+}
+.enemy-cd-chip {
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.35;
+  color: var(--text-muted); border: 1px solid var(--border-color);
+  border-radius: 4px; padding: 1px 5px; white-space: nowrap; cursor: default;
+}
+.enemy-cd-chip .cd-champ { color: var(--text-primary); font-weight: 700; }
+.enemy-cd-chip.dead { color: var(--red); border-color: rgba(255, 77, 109, 0.45); }
+.enemy-cd-chip.dead .cd-champ { color: var(--red); }
 
 /* ── Coaching zone ── */
 #coaching-zone {

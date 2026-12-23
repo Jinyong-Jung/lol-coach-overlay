@@ -21,6 +21,7 @@ const {
 } = require('./src/services/habitAnalytics')
 const Intel = require('./src/services/championIntel')
 const LoudCoach = require('./src/services/loudCoach')
+const EnemyCooldowns = require('./src/services/enemyCooldowns')
 const LocalNames = require('./src/services/localNames')
 const ThreatAssessment = require('./src/services/threatAssessment')
 
@@ -766,6 +767,8 @@ let lastCSKey     = null   // detect meaningful champ-select changes
 let ddVersion     = null   // latest Data Dragon version (set when champ map loads)
 let ddChampionList = []    // Data Dragon champion.json values (attack ranges for ThreatAssessment)
 let threatRangeCache = new Map()  // internal champion id -> per-champion Data Dragon JSON (patch-scoped)
+let enemyCdTables = { champions: {}, summoners: {}, version: null }  // base CDs only; no API cooldowns exist
+let enemyCdRequested = false  // per-game guard for loadEnemyCooldownTables
 let itemRecipesText = ''  // resolved "Name = Comp1 + Comp2 (Xg total)" lines, from Data Dragon
 
 
@@ -1554,6 +1557,37 @@ async function loadItemRecipes() {
   }
 }
 
+// ── Enemy cooldown tables (Data Dragon only) ───────────────────────────────────
+// The Live Client API has no cooldown fields, so this fetches only base
+// cooldowns: per-champion spells[].cooldown (level-scaled) + summoner.json.
+// Loaded once per game for the enemy champions; renderer marks every value
+// unknown/estimated — never as the true remaining cooldown.
+async function loadEnemyCooldownTables(enemyChampNames) {
+  if (enemyCdRequested || !Array.isArray(enemyChampNames) || !enemyChampNames.length) return
+  enemyCdRequested = true
+  try {
+    let version = ddVersion
+    if (!version) {
+      const versions = await fetchJSON('https://ddragon.leagueoflegends.com/api/versions.json')
+      version = versions[0]; ddVersion = version
+    }
+    if (enemyCdTables.version !== version) enemyCdTables = { champions: {}, summoners: {}, version }
+    if (!Object.keys(enemyCdTables.summoners).length) {
+      enemyCdTables.summoners = EnemyCooldowns.extractSummonerCooldowns(
+        await fetchJSON(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/summoner.json`))
+    }
+    const missing = [...new Set(enemyChampNames.filter(n => n && !enemyCdTables.champions[EnemyCooldowns.norm(n)]))]
+    await Promise.allSettled(missing.map(async (name) => {
+      const internal = nameToInternal[name.toLowerCase()] || name.replace(/['’\s.]/g, '')
+      const data = await fetchJSON(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion/${internal}.json`)
+      Object.assign(enemyCdTables.champions, EnemyCooldowns.extractChampionCooldowns(data))
+    }))
+    console.log(`Enemy cooldown tables loaded (${version}): ${Object.keys(enemyCdTables.champions).length} champions, ${Object.keys(enemyCdTables.summoners).length} summoner spells`)
+  } catch (e) {
+    console.log('Enemy cooldown table fetch failed (values stay unknown):', e.message)
+  }
+}
+
 // ── Champion kit fetcher (Data Dragon primary, Meraki fallback) ───────────────
 function toMerakiName(displayName) {
   // Use the accurate internal name from Data Dragon if available
@@ -2276,6 +2310,7 @@ function showGameScout(gameData) {
 
   const allies  = allPlayers.filter(p => p.team === myTeam).map(p => ({ ...mapPlayer(p), isAlly: true }))
   const enemies = allPlayers.filter(p => p.team !== myTeam).map(p => ({ ...mapPlayer(p), isAlly: false }))
+  loadEnemyCooldownTables(enemies.map(e => e.champion))
 
   // Cache for AI coaching context
   scoutPlayers = [...allies, ...enemies]
@@ -2385,7 +2420,7 @@ function startPolling() {
       }
       fillMissingPositions(data)
       refreshQueueInfo()
-      if (data) data.swiftplay = currentQueueIsSwiftplay
+      if (data) { data.swiftplay = currentQueueIsSwiftplay; data.enemyCooldownTables = enemyCdTables }
       showGameScout(data)
       if (mainWindow && !mainWindow.isDestroyed())
         mainWindow.webContents.send('game-data', data)
@@ -2416,6 +2451,7 @@ function startPolling() {
       if (mainWindow && !mainWindow.isDestroyed())
         mainWindow.webContents.send('game-not-running')
       // Reset so scout data is fresh next game
+      enemyCdRequested = false
       gameScoutShown  = false
       scoutPlayers    = []
       scoutStats      = {}
