@@ -288,6 +288,15 @@ body {
 }
 #obj-countdown.urgent { color: var(--gold); text-shadow: 0 0 6px var(--gold-glow); }
 
+/* ── Enemy ward estimate chip ── */
+#ward-zone {
+  flex-shrink: 0; display: flex; align-items: center;
+  padding: 0 10px; font-family: var(--font-mono); font-size: 12px;
+}
+#ward-zone.hidden + #div-ward { display: none; }
+#enemy-ward { color: var(--text-muted); white-space: nowrap; cursor: default; }
+#enemy-ward.urgent { color: var(--gold); font-weight: 700; }
+
 /* ── Situational context badge ── */
 #allin-badge {
   flex-shrink: 0; font-family: var(--font-mono); font-size: 11px; font-weight: 600;
@@ -416,6 +425,8 @@ body.menu-collapsed #game-bar, body.menu-collapsed #waiting-screen { padding-rig
 #ally-drakes, #enemy-drakes { font-variation-settings: 'wdth' 62; font-size: 22px; font-weight: 800; }
 #obj-countdown { font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-size: 18px; font-weight: 700; margin-left: 6px; }
 #obj-countdown.urgent { text-shadow: none; }
+#ward-zone { font-family: var(--font-ui); font-size: 13px; font-weight: 600; }
+#enemy-ward.urgent { text-shadow: none; }
 #drake-zone.soul-warning #enemy-drakes { text-shadow: none; }
 #coaching-zone { padding: 6px 16px; }
 #focus-text { font-family: var(--font-ui); font-size: 15px; font-weight: 600; line-height: 1.3; }

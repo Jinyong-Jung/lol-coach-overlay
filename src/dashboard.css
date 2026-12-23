@@ -159,6 +159,13 @@ html, body {
 #risk-reasons { color: var(--text-muted); min-width: 0; }
 #distance-card, #jungle-card { color: var(--text-muted); font-size: clamp(10px, 2.2vw, 12px); }
 #distance-card { border-color: rgba(255, 77, 109, 0.25); }
+#ward-card {
+  flex-direction: column; align-items: stretch; gap: 4px;
+}
+#ward-heading { color: var(--gold); font-weight: 700; }
+.ward-row { font-size: clamp(9px, 2vw, 11px); color: var(--text-muted); line-height: 1.5; }
+.ward-time { color: var(--text-primary); font-weight: 700; }
+.ward-kind { color: var(--gold); }
 
 /* ── Scrolling feed — takes remaining space ── */
 #feed-card {
