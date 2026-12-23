@@ -131,6 +131,12 @@ html, body {
   padding: clamp(6px, 1.5vw, 9px) clamp(8px, 2vw, 12px);
 }
 
+#enemy-cd-card { display: block; }
+#enemy-cd-card.hidden { display: none; }
+#enemy-cd-title { font-weight: 700; color: var(--gold); margin-bottom: 4px; }
+#enemy-cd-list { font-size: clamp(10px, 2.2vw, 12px); line-height: 1.5; }
+#enemy-cd-note { margin-top: 4px; font-size: clamp(8px, 1.8vw, 10px); color: var(--text-muted); }
+
 #focus-card {
   font-family: var(--font-sans);
   font-size: clamp(12px, 2.8vw, 16px);

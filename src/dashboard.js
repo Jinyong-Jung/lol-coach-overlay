@@ -49,6 +49,13 @@ window.dashboard.onData((data) => {
     drillCard.classList.add('hidden')
   }
 
+  const cdList = $('enemy-cd-list')
+  if (cdList) {
+    const lines = data.enemyCooldowns ?? []
+    cdList.innerHTML = lines.map(l => `<div class="enemy-cd-row">${escapeHtml(l)}</div>`).join('')
+    $('enemy-cd-card')?.classList.toggle('hidden', !lines.length)
+  }
+
   $('focus-text').textContent = data.focusText || ''
   $('focus-text').style.color = data.focusColor || ''
 

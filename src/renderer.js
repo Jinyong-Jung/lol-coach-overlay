@@ -428,6 +428,7 @@ function freshState() {
     gameTime: 0,
     activeName: '',
     allPlayers: [],
+    enemyCooldownRows: [],
     prevLevel: 0,
     prevItemCount: 0,
     shownTimeline: new Set(),
@@ -675,6 +676,13 @@ window.lolCoach.onGameData((data) => {
 
   state.gameTime   = gameData.gameTime
   state.allPlayers = allPlayers
+  // Enemy R + summoner spells: API has no cooldowns, so base-only estimates.
+  // Window.EnemyCooldowns is loaded by index.html; main sends Data Dragon tables.
+  state.enemyCooldownRows = window.EnemyCooldowns?.estimateEnemies({
+    players: allPlayers, me, gameTime: gameData.gameTime,
+    championCooldowns: data.enemyCooldownTables?.champions || {},
+    summonerCooldowns: data.enemyCooldownTables?.summoners || {},
+  }) || []
   state.currentGold = activePlayer.currentGold ?? 0
 
   if (state.gamePlanShowing && gameData.gameTime > 15) {
@@ -829,6 +837,7 @@ function broadcastDashboard() {
     focusText:    focusText?.textContent ?? '',
     focusColor:   focusText?.style.color ?? '',
     activeDrill:  state.activeDrill,
+    enemyCooldowns: window.EnemyCooldowns ? window.EnemyCooldowns.formatRows(state.enemyCooldownRows || []) : [],
     allIn:        allInBadge && !allInBadge.classList.contains('hidden') ? allInBadge.textContent : null,
     alerts:       state.alertLogFull.slice(-40).slice().reverse(),
   })
