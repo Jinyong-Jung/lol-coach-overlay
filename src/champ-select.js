@@ -10,10 +10,40 @@ const SPELL_NAMES = {
 
 const PORTRAIT_BASE = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons'
 let uiLang = 'en'
+let localNamesState = null   // { lang, champs: {English: Local}, spells: {English: Local} } (Data Dragon)
 const uiT = (k, p) => window.UILang?.t(uiLang, k, p) ?? k
-function applyUiLang() { if (window.UILang) window.UILang.applyStatic(document, uiLang) }
-window.cs.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang() } }).catch(() => {})
-window.cs.onUiLang?.(l => { uiLang = l; applyUiLang(); if (csState) { renderHeader(csState); renderTeams(csState); renderPoolBar() } })
+const isKo = () => (window.UILang?.resolve(uiLang) ?? uiLang) === 'ko'
+// Internal state always keeps English champion names (prompts, pool keys, matching);
+// only display goes through these, so English stays the default / other-language fallback.
+const locChamp = (name) => window.LocalNames ? window.LocalNames.localName(localNamesState?.champs, name) : name
+const locSpell = (enName) => window.LocalNames ? window.LocalNames.summonerSpellName(enName, localNamesState?.spells, uiLang) : enName
+const POS_KEYS = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Middle', BOTTOM: 'Bottom', UTILITY: 'Utility' }
+function posDisplay(pos) {
+  const key = POS_KEYS[pos]
+  if (!key) return { pill: '', short: '', full: '' }
+  return { pill: uiT(`champselect.positionShort${key}`), short: uiT(`champselect.positionShort${key}`), full: uiT(`champselect.position${key}`) }
+}
+function applyUiLang() {
+  if (window.UILang) window.UILang.applyStatic(document, uiLang)
+  document.title = uiT('champselect.windowTitle')
+}
+function rerenderAll() {
+  if (csState) { renderHeader(csState); renderTeams(csState); renderPoolBar() }
+  renderDatalist()
+  if (shownPicks.length) renderPicks()
+}
+async function refreshLocalNames() {
+  try {
+    const data = await window.cs.getLocalNames?.()
+    if (data) localNamesState = data
+    else if (uiLang === 'en') localNamesState = null
+  } catch {}
+  rerenderAll()
+}
+window.cs.getUiLang?.().then(l => { if (l) { uiLang = l; applyUiLang(); rerenderAll() } }).catch(() => {})
+window.cs.onUiLang?.(l => { uiLang = l; applyUiLang(); refreshLocalNames() })
+window.cs.onLocalNames?.(data => { if (data) localNamesState = data; rerenderAll() })
+refreshLocalNames()
 
 
 let lastAIPromptKey = null
@@ -44,12 +74,18 @@ async function ensurePoolLoaded() {
       allChampions = Array.isArray(res.allChampions) ? res.allChampions : []
       const cb = document.getElementById('pool-prioritize')
       if (cb) cb.checked = prioritizePool
-      const dl = document.getElementById('champ-datalist')
-      if (dl && allChampions.length) {
-        dl.innerHTML = allChampions.map(c => `<option value="${escapeHtml(c)}"></option>`).join('')
-      }
+      renderDatalist()
     }
   } catch {}
+}
+
+// Autocomplete values stay English (pool keys / canonical matching); only the
+// suggestion label shows the Data Dragon name in the coach language.
+function renderDatalist() {
+  const dl = document.getElementById('champ-datalist')
+  if (dl && allChampions.length) {
+    dl.innerHTML = allChampions.map(c => `<option value="${escapeHtml(c)}" label="${escapeHtml(locChamp(c))}"></option>`).join('')
+  }
 }
 
 function getPoolKey(pos) {
@@ -85,13 +121,15 @@ function getCurrentPool() {
 }
 
 function renderPoolBar() {
-  const short = POS_SHORT[csState?.position] || ''
+  const pos = posDisplay(csState?.position)
   const entries = getEffectivePoolEntries()
   const hasAutoOnly = entries.length > 0 && entries.every(e => e.source === 'auto')
   const label = document.getElementById('pool-label')
   if (label) {
-    const prefix = hasAutoOnly ? 'Auto' : 'My'
-    label.textContent = short ? uiT('champselect.poolLabel', { prefix, short: short.toLowerCase() }) : uiT('champselect.poolLabelNoShort', { prefix })
+    const prefix = uiT(hasAutoOnly ? 'champselect.poolPrefixAuto' : 'champselect.poolPrefixMy')
+    // English short stays lowercased in the label ("Auto top pool"); Korean uses the role name as-is.
+    const short = pos.short ? (isKo() ? pos.short : pos.short.toLowerCase()) : ''
+    label.textContent = short ? uiT('champselect.poolLabel', { prefix, short }) : uiT('champselect.poolLabelNoShort', { prefix })
     label.title = hasAutoOnly ? uiT('champselect.poolTitleAuto') : uiT('champselect.poolTitleMixed')
   }
 
@@ -100,7 +138,7 @@ function renderPoolBar() {
     chipsEl.innerHTML = entries.map((e) => {
       const cls = e.source === 'auto' ? 'pool-chip auto' : 'pool-chip pinned'
       const tip = e.source === 'auto' ? uiT('champselect.chipAuto') : uiT('champselect.chipPinned')
-      return `<span class="${cls}" title="${escapeHtml(tip)}">${escapeHtml(e.name)}<button class="pool-rm" data-name="${escapeHtml(e.name)}" data-source="${e.source}" title="${uiT('champselect.remove')}">×</button></span>`
+      return `<span class="${cls}" title="${escapeHtml(tip)}">${escapeHtml(locChamp(e.name))}<button class="pool-rm" data-name="${escapeHtml(e.name)}" data-source="${e.source}" title="${uiT('champselect.remove')}">×</button></span>`
     }).join('')
   }
 
@@ -113,10 +151,10 @@ function renderPoolBar() {
     if (picked && pool.length > 0 && !inPool) {
       const st = recentChampStats.find(s => s.champion.toLowerCase() === picked.toLowerCase())
       if (st && st.games >= 2 && st.wr != null && st.wr < 45) {
-        warnEl.textContent = uiT('champselect.offPoolBad', { champ: picked, w: st.wins, l: st.losses })
+        warnEl.textContent = uiT('champselect.offPoolBad', { champ: locChamp(picked), w: st.wins, l: st.losses })
         warnEl.className = 'warn-bad'
       } else if (!st && prioritizePool) {
-        warnEl.textContent = uiT('champselect.offPool', { champ: picked })
+        warnEl.textContent = uiT('champselect.offPool', { champ: locChamp(picked) })
         warnEl.className = 'warn-info'
       } else {
         warnEl.className = 'hidden'
@@ -192,10 +230,10 @@ window.cs.onUpdate(async (state) => {
 })
 
 function renderHeader({ position, bans }) {
-  const pos = POS_SHORT[position] ?? ''
-  document.getElementById('role-label').textContent = pos ? uiT('champselect.roleTitle', { pos: pos.charAt(0) + pos.slice(1).toLowerCase() }) : uiT('champselect.title')
+  const pos = posDisplay(position)
+  document.getElementById('role-label').textContent = pos.full ? uiT('champselect.roleTitle', { pos: pos.full }) : uiT('champselect.title')
   document.getElementById('bans-label').textContent =
-    bans.length ? uiT('champselect.bans', { list: bans.join(', ') }) : ''
+    bans.length ? uiT('champselect.bans', { list: bans.map(locChamp).join(', ') }) : ''
 
   const banEl = document.getElementById('ban-idea')
   if (banEl) {
@@ -203,8 +241,8 @@ function renderHeader({ position, bans }) {
     const topBan = personalBans.find(b => !bannedSet.has(b.champion.toLowerCase()))
     if (topBan) {
       const rec = topBan.games > 0 ? `${topBan.wins}W–${topBan.losses}L` : uiT('champselect.deathsCount', { n: topBan.deathsTo })
-      banEl.textContent = uiT('champselect.banIdea', { champ: topBan.champion, rec })
-      banEl.title = uiT('champselect.banTitle', { w: topBan.wins, l: topBan.losses, n: topBan.deathsTo, champ: topBan.champion })
+      banEl.textContent = uiT('champselect.banIdea', { champ: locChamp(topBan.champion), rec })
+      banEl.title = uiT('champselect.banTitle', { w: topBan.wins, l: topBan.losses, n: topBan.deathsTo, champ: locChamp(topBan.champion) })
       banEl.classList.remove('hidden')
     } else {
       banEl.classList.add('hidden')
@@ -226,7 +264,7 @@ function playerRow(p, isAlly, myLocked) {
   const rowClass = isAlly ? 'player-row' : 'player-row enemy-row'
 
   let champClass = 'champ-name'
-  let champText  = champ ?? '—'
+  let champText  = locChamp(champ) ?? '—'
   if (!champ)    { champClass += ' empty'; champText = '—' }
   else if (isMe) { champClass += ' me' }
   else           { champClass += ' locked' }
@@ -240,15 +278,17 @@ function playerRow(p, isAlly, myLocked) {
     portraitEl = `<div class="portrait-placeholder"></div>`
   }
 
-  const posPill = posKey
-    ? `<span class="pos-pill pos-${posKey}">${posKey}</span>`
+  const pos = posDisplay(p.position)
+  const posPill = pos.pill
+    ? `<span class="pos-pill pos-${posKey}">${escapeHtml(pos.pill)}</span>`
     : ''
 
   const spellPill = (id) => {
-    const name = SPELL_NAMES[id]
-    if (!name) return ''
-    const cls = `spell-pill spell-${name.toLowerCase()}`
-    return `<span class="${cls}">${name}</span>`
+    const enName = SPELL_NAMES[id]
+    if (!enName) return ''
+    // Color class keys off the English name; only the visible label localizes.
+    const cls = `spell-pill spell-${enName.toLowerCase()}`
+    return `<span class="${cls}">${escapeHtml(locSpell(enName))}</span>`
   }
   const spells = (p.spell1 || p.spell2)
     ? `<div class="spell-line">${spellPill(p.spell1)}${spellPill(p.spell2)}</div>`
@@ -285,8 +325,10 @@ let lastPromptCtx  = null   // draft context reused when asking for a single rep
 function pickCard(p, idx) {
   if (p.loading) return `<div class="pick-card loading"><div class="pick-name">…</div><div class="pick-reason">${uiT('champselect.findingPick')}</div></div>`
   if (p.note)    return `<div class="pick-card note"><div class="pick-reason">${escapeHtml(p.note)}</div></div>`
+  // Champion name localizes for display only; p.champion stays English for swap/dismiss matching.
   return `<div class="pick-card swappable" data-idx="${idx}" title="${uiT('champselect.swapTitle')}">
-    <div class="pick-name">${escapeHtml(p.champion)}</div>
+    <span class="swap-hint">${escapeHtml(uiT('champselect.swapHint'))}</span>
+    <div class="pick-name">${escapeHtml(locChamp(p.champion))}</div>
     <div class="pick-reason">${escapeHtml(p.reason)}</div>
   </div>`
 }
@@ -361,7 +403,7 @@ async function maybeRequestAI({ position, myTeam, theirTeam, bans, myLocked }) {
     const el = document.getElementById('ai-content')
     if (!el.classList.contains('locked-in')) {
       el.className   = 'locked-in'
-      el.textContent = '✓ ' + uiT('champselect.lockedIn', { champ: myLocked })
+      el.textContent = '✓ ' + uiT('champselect.lockedIn', { champ: locChamp(myLocked) })
       el.style.color = ''
       shownPicks = []
       renderPicks()
@@ -407,7 +449,7 @@ async function maybeRequestAI({ position, myTeam, theirTeam, bans, myLocked }) {
     }
   } catch (err) {
     el.className   = 'waiting'
-    el.textContent = uiT('champselect.aiError', { msg: err.message || 'Could not reach AI' })
+    el.textContent = uiT('champselect.aiError', { msg: err.message || uiT('champselect.aiUnreachable') })
   } finally {
     aiPending = false
   }

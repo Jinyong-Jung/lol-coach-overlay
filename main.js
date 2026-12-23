@@ -298,7 +298,7 @@ function coachLanguage(cfg = loadConfig()) {
   return COACH_LANGS[cfg.coachLanguage] ? cfg.coachLanguage : 'en'
 }
 // Official champion and item names in the coach language (Data Dragon), cached on disk per patch.
-// { lang, version, champs: { English: Local }, items: { English: Local } }
+// { lang, version, champs: { English: Local }, items: { English: Local }, spells: { English: Local } }
 let localNames = null
 let localNamesLoading = null
 const localNamesPath = (lang) => path.join(app.getPath('userData'), `local-names-${lang}.json`)
@@ -312,21 +312,26 @@ function loadLocalNames(lang = coachLanguage()) {
     try { cached = JSON.parse(fs.readFileSync(localNamesPath(lang), 'utf8')) } catch {}
     try {
       const version = ddVersion || (await fetchJSON('https://ddragon.leagueoflegends.com/api/versions.json'))[0]
-      if (cached?.version === version && cached.champs) { localNames = { lang, ...cached }; return localNames }
+      if (cached?.version === version && cached.champs && cached.spells) { localNames = { lang, ...cached }; return localNames }
       const loc = LocalNames.DDRAGON_LOCALE[lang]
       const base = `https://ddragon.leagueoflegends.com/cdn/${version}/data`
-      const [enC, lcC, enI, lcI] = await Promise.all([
+      const [enC, lcC, enI, lcI, enS, lcS] = await Promise.all([
         fetchJSON(`${base}/en_US/champion.json`), fetchJSON(`${base}/${loc}/champion.json`),
         fetchJSON(`${base}/en_US/item.json`), fetchJSON(`${base}/${loc}/item.json`),
+        fetchJSON(`${base}/en_US/summoner.json`), fetchJSON(`${base}/${loc}/summoner.json`),
       ])
-      const maps = LocalNames.buildNameMaps(enC, lcC, enI, lcI)
+      const maps = LocalNames.buildNameMaps(enC, lcC, enI, lcI, enS, lcS)
       try { fs.writeFileSync(localNamesPath(lang), JSON.stringify({ version, ...maps })) } catch {}
       localNames = { lang, version, ...maps }
     } catch (e) {
       console.log('Local names fetch failed:', e.message)
       if (cached?.champs) localNames = { lang, ...cached }   // older patch beats English names
     }
-    if (localNames?.lang === lang) broadcastOverlayPrefs()   // the bar needs the champion names for spoken lines
+    if (localNames?.lang === lang) {   // the bar needs the champion names for spoken lines
+      broadcastOverlayPrefs()
+      if (champSelectWindow && !champSelectWindow.isDestroyed())
+        champSelectWindow.webContents.send('local-names', { lang, champs: localNames.champs, spells: localNames.spells || {} })
+    }
     return localNames?.lang === lang ? localNames : null
   })()
   localNamesLoading = { lang, p }
@@ -391,6 +396,12 @@ function broadcastOverlayPrefs() {
 }
 
 ipcMain.handle('get-ui-lang', () => coachLanguage())
+
+// Champ select display names (Data Dragon, coach language); null for English / not loaded yet.
+ipcMain.handle('get-local-names', async () => {
+  const names = await loadLocalNames()
+  return names ? { lang: names.lang, champs: names.champs, spells: names.spells || {} } : null
+})
 
 ipcMain.handle('get-overlay-state', () => getOverlayPrefs())
 

@@ -7,7 +7,12 @@
  * spoken lines.
  *
  * Pure logic only: main.js fetches the JSON files and passes them in.
+ * UMD like uiLang: main.js uses require(), the champ-select renderer uses window.LocalNames.
  */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory()
+  else root.LocalNames = factory()
+})(typeof self !== 'undefined' ? self : this, function () {
 const DDRAGON_LOCALE = {
   ko: 'ko_KR', ja: 'ja_JP', zh: 'zh_CN', es: 'es_ES', pt: 'pt_BR', fr: 'fr_FR', de: 'de_DE',
   it: 'it_IT', pl: 'pl_PL', tr: 'tr_TR', ru: 'ru_RU', vi: 'vi_VN', th: 'th_TH',
@@ -24,12 +29,39 @@ function pairByKey(enData = {}, locData = {}, keep = () => true) {
   return out
 }
 
-// champJson / itemJson are the parsed champion.json / item.json files ({ data: {...} }).
-function buildNameMaps(enChampJson, locChampJson, enItemJson, locItemJson) {
+// champJson / itemJson / summonerJson are parsed Data Dragon files ({ data: {...} }).
+// Summoner spells pair by Data Dragon key (e.g. SummonerFlash); duplicate English
+// names (Flash, Flash_Jade, ...) share the same local name, so the first wins.
+function buildNameMaps(enChampJson, locChampJson, enItemJson, locItemJson, enSummonerJson, locSummonerJson) {
   const champs = pairByKey(enChampJson?.data, locChampJson?.data)
   // Summoner's Rift items you can buy; skips removed/internal entries that share names
   const items = pairByKey(enItemJson?.data, locItemJson?.data, (it) => it.gold?.purchasable && it.maps?.['11'])
-  return { champs, items }
+  const spells = (enSummonerJson?.data && locSummonerJson?.data) ? pairByKey(enSummonerJson.data, locSummonerJson.data) : {}
+  return { champs, items, spells }
+}
+
+// Official Korean summoner-spell names (Data Dragon ko_KR, e.g. Ghost -> 유체화,
+// Smite -> 강타). Fallback only: a fetched ko_KR summoner.json map wins over this.
+const SPELL_NAMES_KO = {
+  Cleanse: '정화', Exhaust: '탈진', Flash: '점멸', Ghost: '유체화', Heal: '회복',
+  Smite: '강타', Teleport: '순간이동', Clarity: '총명', Ignite: '점화',
+  Barrier: '방어막', Mark: '표식',
+}
+
+// Display name for an English champion name in the coach language; falls back to
+// the English name, and leaves unresolved `#<id>` placeholders untouched.
+function localName(map, name) {
+  if (!name || typeof name !== 'string' || name.startsWith('#')) return name
+  return map?.[name] || name
+}
+
+// Display name for an English summoner-spell name: Data Dragon map first, then
+// the official Korean table when ko, else the English name.
+function summonerSpellName(enName, spells, lang) {
+  if (!enName) return enName
+  if (spells?.[enName]) return spells[enName]
+  if (lang === 'ko') return SPELL_NAMES_KO[enName] || enName
+  return enName
 }
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -53,4 +85,5 @@ function glossaryFor(text = '', maps = {}, max = 40) {
   return pairs
 }
 
-module.exports = { DDRAGON_LOCALE, buildNameMaps, glossaryFor }
+return { DDRAGON_LOCALE, buildNameMaps, glossaryFor, SPELL_NAMES_KO, localName, summonerSpellName }
+})

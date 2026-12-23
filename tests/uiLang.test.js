@@ -36,6 +36,23 @@ test('t interpolates params and leaves missing params as-is', () => {
   assert.match(UILang.t('en', 'bar.csVsTarget'), /\{delta\}/)
 })
 
+test('champ select chrome is Korean for ko and English for other languages', () => {
+  assert.equal(UILang.t('ko', 'champselect.windowTitle'), '챔피언 선택')
+  assert.equal(UILang.t('en', 'champselect.windowTitle'), 'Champ Select')
+  assert.equal(UILang.t('ko', 'champselect.poolPrefixAuto'), '자동')
+  assert.equal(UILang.t('ko', 'champselect.poolPrefixMy'), '내')
+  assert.equal(UILang.t('ko', 'champselect.poolLabel', { prefix: '자동', short: '정글' }), '자동 정글 풀')
+  assert.equal(UILang.t('en', 'champselect.poolLabel', { prefix: 'Auto', short: 'jg' }), 'Auto jg pool')
+  assert.equal(UILang.t('ko', 'champselect.positionJungle'), '정글')
+  assert.equal(UILang.t('ko', 'champselect.positionShortJungle'), '정글')
+  assert.equal(UILang.t('ko', 'champselect.positionShortUtility'), '서폿')
+  assert.equal(UILang.t('en', 'champselect.positionShortUtility'), 'SUP')
+  assert.equal(UILang.t('ko', 'champselect.roleTitle', { pos: '탑' }), '챔피언 선택 · 탑')
+  assert.equal(UILang.t('ko', 'champselect.swapHint'), '✕ 교체')
+  assert.equal(UILang.t('ko', 'champselect.aiUnreachable'), 'AI에 연결할 수 없습니다')
+  assert.equal(UILang.t('es', 'champselect.positionJungle'), 'Jungle')
+})
+
 test('has reports per-language presence', () => {
   assert.equal(UILang.has('common.settings', 'ko'), true)
   assert.equal(UILang.has('no.such.key', 'ko'), false)

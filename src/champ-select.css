@@ -366,14 +366,15 @@ body {
   border-color: rgba(255, 77, 109, 0.5);
   background: rgba(255, 77, 109, 0.06);
 }
-.pick-card.swappable:hover::after {
-  content: '✕ swap';
+.pick-card .swap-hint {
+  display: none;
   position: absolute;
   top: 4px; right: 7px;
   font-family: var(--font-mono);
   font-size: 8px;
   color: var(--red);
 }
+.pick-card.swappable:hover .swap-hint { display: block; }
 .pick-card.loading { opacity: 0.6; }
 .pick-card.loading .pick-name { color: var(--text-muted); }
 .pick-card.note { display: flex; align-items: center; opacity: 0.6; }
@@ -413,7 +414,7 @@ body {
 #off-pool-warn { font-size: 12px; }
 #ai-label { font-size: 12px; letter-spacing: 0; }
 #ai-content { font-size: 12px; }
-.pick-card.swappable:hover::after { font-size: 12px; }
+.pick-card .swap-hint { font-size: 12px; }
 .pick-name { font-size: 13px; }
 .pick-reason { font-size: 12px; }
 #role-label { font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-size: 15px; font-weight: 800; color: var(--ink); }
