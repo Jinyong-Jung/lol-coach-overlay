@@ -145,6 +145,14 @@ html, body {
   font-weight: 700;
 }
 
+#ward-card {
+  flex-direction: column; align-items: stretch; gap: 4px;
+}
+#ward-heading { color: var(--gold); font-weight: 700; }
+.ward-row { font-size: clamp(9px, 2vw, 11px); color: var(--text-muted); line-height: 1.5; }
+.ward-time { color: var(--text-primary); font-weight: 700; }
+.ward-kind { color: var(--gold); }
+
 /* ── Scrolling feed — takes remaining space ── */
 #feed-card {
   flex: 1;

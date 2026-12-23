@@ -60,6 +60,19 @@ window.dashboard.onData((data) => {
     allinCard.classList.add('hidden')
   }
 
+  const wardCard = $('ward-card')
+  const wards = data.enemyWards ?? []
+  if (wardCard && wards.length) {
+    $('ward-list').innerHTML = wards.slice(-3).reverse().map(w => {
+      const d = window.EnemyWards?.describeWard(w, data.gameTime) ?? { kindLabel: '', timeLabel: '', timeText: '', expiryText: '', removalText: '', locationText: '' }
+      const who = w.championName ? `${escapeHtml(w.championName)} (${escapeHtml(w.playerName)})` : escapeHtml(w.playerName)
+      return `<div class="ward-row"><span class="ward-time">${d.timeText}</span> <span class="ward-kind">${escapeHtml(d.kindLabel)}</span> ${who} — ${escapeHtml(d.timeLabel)} · ${escapeHtml(d.expiryText)} · ${escapeHtml(d.removalText)} · ${escapeHtml(d.locationText)}</div>`
+    }).join('')
+    wardCard.classList.remove('hidden')
+  } else if (wardCard) {
+    wardCard.classList.add('hidden')
+  }
+
   const feedList = $('feed-list')
   const alerts = data.alerts ?? []
   feedList.innerHTML = alerts.map(a => `

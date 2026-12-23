@@ -458,6 +458,10 @@ function freshState() {
     enemyLastSeen: {},
     missingAlertAt: {},
     enemyItemSets: {},
+    enemyWards: [],            // estimated enemy wards from EnemyWards (see services/enemyWards.js)
+    enemyWardPrev: {},         // per-enemy wardScore / ward-item snapshot from the last poll
+    enemyWardSeq: 0,
+    enemyWardAlerted: new Set(),
     recallAlertedAt: {},
     objJgAlertedAt: {},
     csDeltaHistory: [],
@@ -734,6 +738,7 @@ window.lolCoach.onGameData((data) => {
     checkWaveHints(gameData.gameTime)
     updateJungler(gameData.gameTime, allPlayers, me?.team)
     checkEnemyRecalls(allPlayers, me?.team, gameData.gameTime, state.myPosition)
+    checkEnemyWards(allPlayers, me?.team, gameData.gameTime)
     if (!overlayPrefs.quietClimbMode) {
       checkMissingLaners(allPlayers, me?.team, me, gameData.gameTime)
     }
@@ -822,6 +827,7 @@ function broadcastDashboard() {
     pocketGold:   Math.floor(state.currentGold ?? 0),
     dmgSplit:     state.enemyDamageSplit || '',
     enemyTpCount: state.enemyTpCount || 0,
+    enemyWards: window.EnemyWards ? EnemyWards.activeWards(state.enemyWards, state.gameTime) : [],
     waveTrend:    waveEl?.textContent ?? '',
     objCountdown: objEl?.textContent ?? '',
     allyDrakes:   $('ally-drakes')?.textContent ?? '0',
@@ -1898,6 +1904,41 @@ function checkEnemyRecalls(allPlayers, myTeam, gameTime, myPosition) {
       pushAlert(`🛍 ${laneLabel} recalled`, 'wave', 'normal')
     }
   }
+}
+
+// ── Enemy ward estimates ──────────────────────────────────────────────────────
+// The Live Client API has no ward events/positions/expiry, so these are
+// estimates from wardScore increases and ward-item count drops only
+// (services/enemyWards.js). Direct removal by our sweeps is never observed.
+function checkEnemyWards(allPlayers, myTeam, gameTime) {
+  if (!myTeam || !window.EnemyWards) return
+  const { detections, next } = EnemyWards.detectSignals(state.enemyWardPrev, allPlayers, myTeam, gameTime)
+  state.enemyWardPrev = next
+  for (const d of detections) {
+    state.enemyWards = EnemyWards.capWards([...state.enemyWards, { id: ++state.enemyWardSeq, ...d }])
+    const who = d.championName ? `${d.championName} (${d.playerName})` : d.playerName
+    pushAlert(`👁 적 와드 ${d.kind === 'unknown' ? '신호' : '설치 추정'} — ${who} · ${EnemyWards.KIND_LABEL[d.kind] ?? ''} (위치 미확인)`, 'vision', 'normal')
+  }
+  // One alert when a stealth ward enters its natural-expiry window
+  for (const w of state.enemyWards) {
+    if (w.kind !== 'stealth' || !Number.isFinite(w.expiryMin) || state.enemyWardAlerted.has(w.id)) continue
+    if (gameTime >= w.detectedAt + w.expiryMin) {
+      state.enemyWardAlerted.add(w.id)
+      pushAlert('👁 적 스텔스 와드 소멸 가능 구간 — 직접 제거 여부 미확인', 'vision', 'warning')
+    }
+  }
+  updateEnemyWardChip(gameTime)
+}
+
+function updateEnemyWardChip(gameTime) {
+  const zone = $('ward-zone'), el = $('enemy-ward')
+  if (!zone || !el || !window.EnemyWards) return
+  const chip = EnemyWards.formatChip(state.enemyWards, gameTime)
+  if (!chip) { zone.classList.add('hidden'); el.textContent = ''; el.title = ''; return }
+  zone.classList.remove('hidden')
+  el.textContent = chip.text
+  el.title = chip.title
+  el.classList.toggle('urgent', !!chip.urgent)
 }
 
 // ── Missing laner tracker ─────────────────────────────────────────────────────

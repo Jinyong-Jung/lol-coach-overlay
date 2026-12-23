@@ -78,6 +78,12 @@
 
       <div class="bar-divider" id="div-drake"></div>
 
+      <!-- Enemy ward estimates (hidden until a signal is observed) -->
+      <div id="ward-zone" class="hidden">
+        <span id="enemy-ward"></span>
+      </div>
+      <div class="bar-divider" id="div-ward"></div>
+
       <!-- Coaching zone -->
       <div id="coaching-zone">
         <div id="focus-text">Warming up...</div>
@@ -99,6 +105,7 @@
 <script src="services/championIntel.js"></script>
 <script src="services/loudCoach.js"></script>
 <script src="services/voiceLines.js"></script>
+<script src="services/enemyWards.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>
