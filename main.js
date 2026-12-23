@@ -22,6 +22,7 @@ const {
 const Intel = require('./src/services/championIntel')
 const LoudCoach = require('./src/services/loudCoach')
 const LocalNames = require('./src/services/localNames')
+const ThreatAssessment = require('./src/services/threatAssessment')
 
 let mainWindow
 let notifWindow
@@ -763,6 +764,8 @@ let nameToId      = {}     // display name (lower) → numeric id
 let nameToInternal= {}     // display name (lower) → internal name (e.g. "AurelionSol")
 let lastCSKey     = null   // detect meaningful champ-select changes
 let ddVersion     = null   // latest Data Dragon version (set when champ map loads)
+let ddChampionList = []    // Data Dragon champion.json values (attack ranges for ThreatAssessment)
+let threatRangeCache = new Map()  // internal champion id -> per-champion Data Dragon JSON (patch-scoped)
 let itemRecipesText = ''  // resolved "Name = Comp1 + Comp2 (Xg total)" lines, from Data Dragon
 
 
@@ -1433,6 +1436,8 @@ async function loadChampionMap() {
     const version   = versions[0]
     ddVersion = version
     const champData = await fetchJSON(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion.json`)
+    ddChampionList = Object.values(champData.data)
+    threatRangeCache.clear()   // per-champion details are patch-scoped
     champIdMap = {}; nameToId = {}; nameToInternal = {}
     for (const c of Object.values(champData.data)) {
       const id = parseInt(c.key)
@@ -1463,6 +1468,36 @@ async function loadChampionMap() {
   } catch (e) {
     console.error('Champion map failed entirely:', e.message)
   }
+}
+
+// ── Threat ranges (Data Dragon) ───────────────────────────────────────────────
+// Attack ranges come from champion.json (loaded above); skill ranges from each
+// champion's own Data Dragon JSON. Read-only public data — no cooldowns, no
+// skillshot/dash classification (Data Dragon does not provide one). Fail-soft:
+// a champion that does not load simply has no skill range in the table.
+async function loadThreatRanges(names) {
+  const uniq = [...new Set((names || []).filter(Boolean))]
+  if (!uniq.length) return
+  const details = {}
+  await Promise.all(uniq.map(async (name) => {
+    const internal = nameToInternal[String(name).toLowerCase()]
+    if (!internal) return
+    if (threatRangeCache.has(internal)) { details[internal] = threatRangeCache.get(internal); return }
+    try {
+      let version = ddVersion
+      if (!version) {
+        const versions = await fetchJSON('https://ddragon.leagueoflegends.com/api/versions.json')
+        version = versions[0]; ddVersion = version
+      }
+      const dd = await fetchJSON(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion/${internal}.json`)
+      const champ = dd?.data?.[internal] || Object.values(dd?.data ?? {})[0]
+      if (champ) { threatRangeCache.set(internal, champ); details[internal] = champ }
+    } catch (e) {
+      console.log(`Threat range fetch failed for ${internal}:`, e.message)
+    }
+  }))
+  const table = ThreatAssessment.buildRangeTable(ddChampionList, details)
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('threat-ranges', table)
 }
 
 // ── Item recipe fetcher (Data Dragon) ─────────────────────────────────────────
@@ -2266,6 +2301,11 @@ function showGameScout(gameData) {
       console.log(`Meraki kit loaded for ${myChamp.champion}:`, kit ? 'OK' : 'failed')
     })
   }
+
+  // Spacing (distance) control: Data Dragon attack + skill ranges for everyone.
+  // Sent once per game as 'threat-ranges'; the renderer degrades to "unknown"
+  // until it arrives and never guesses a range.
+  loadThreatRanges([...allies, ...enemies].map(p => p.champion))
 }
 
 // ── Role assignment for modes where the Live Client API leaves `position` blank (e.g. Swiftplay) ──

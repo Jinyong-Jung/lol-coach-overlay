@@ -232,6 +232,7 @@ Every match saves an expanded breakdown with habit-aware AI coaching, early-to-l
 - **Enemy item and power-spike alerts**: Zhonya's, Guardian Angel, QSS and other key purchases, plus any completed major item.
 - **Fed-threat and shutdown tracking**: flags fed enemy carries and your own bounty streak.
 - **Enemy damage split and Teleport count**: AD versus AP, and how many Teleports the enemy team has.
+- **Risk score & spacing**: a heuristic SAFE / CAREFUL / DANGER score (enemies alive, your HP, respawns, objective windows, jungle danger) with reasons, plus Data Dragon range-based spacing warnings when an enemy position is actually reported. Jungle location is shown only as a labelled estimate. No enemy cooldowns are tracked — see [docs/risk-distance-jungle.md](docs/risk-distance-jungle.md).
 - **Click-through bar with presets**: clicks pass through the bar to the game; drag or click the gold grip to move or collapse it. Pick Full, Minimal or Voice-only, choose what the bar shows, and set opacity, voice, speed and volume from the SETTINGS button.
 - **Foldaway menu (v3.3)**: a TRENDS tile, Dashboard and Settings on the right; it hides during a game and comes back afterwards.
 - **Swiftplay timers (v3.3)**: Baron at 12:00, no Grubs or Herald, Soul after 2 drakes, and Elder at 15:00.

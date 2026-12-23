@@ -420,6 +420,10 @@ document.addEventListener('keydown', (e) => {
 })
 
 // ── State ───────────────────────────────────────────────────────────────────
+// Data Dragon range table for the current game, kept outside `state` so a
+// game-start reset (which happens after main.js may already have sent it) keeps it.
+let pendingRangeTable = null
+
 let state = freshState()
 
 function freshState() {
@@ -515,8 +519,23 @@ function freshState() {
       isDead: false, lastSeenTime: 0, lastSeenSide: null,
       unseenAlertAt: 0,
     },
+    // Threat assessment (services/threatAssessment.js): Data Dragon ranges arrive
+    // once per game from main.js; lastKnownEnemyPos only ever holds positions
+    // actually reported, and is kept across ticks as stale "last seen" data.
+    rangeTable: pendingRangeTable,
+    lastKnownEnemyPos: {},
+    threatInRange: new Set(),
+    threatAlertedAt: {},
+    risk: null,
+    jungleEstimate: null,
+    distances: null,
   }
 }
+
+window.lolCoach.onThreatRanges?.((table) => {
+  pendingRangeTable = table || null
+  state.rangeTable = pendingRangeTable
+})
 
 
 // ── Hover to un-dim ──────────────────────────────────────────────────────────
@@ -733,6 +752,7 @@ window.lolCoach.onGameData((data) => {
     checkObjectiveRecallWindow(gameData.gameTime, state.currentGold, me)
     checkWaveHints(gameData.gameTime)
     updateJungler(gameData.gameTime, allPlayers, me?.team)
+    updateThreatAssessment(gameData.gameTime, me, allPlayers, activePlayer)
     checkEnemyRecalls(allPlayers, me?.team, gameData.gameTime, state.myPosition)
     if (!overlayPrefs.quietClimbMode) {
       checkMissingLaners(allPlayers, me?.team, me, gameData.gameTime)
@@ -759,6 +779,8 @@ window.lolCoach.onGameData((data) => {
 
     const pos = state.myPosition
     if (gameData.gameTime < 300 && pos !== 'UTILITY' && pos !== 'JUNGLE') updateEarlyFocus(gameData.gameTime, cs)
+  } else {
+    renderRiskZone(null)   // ARAM: no jungle / objective windows to score against
   }
 
   // Flush any non-urgent hint that was queued while AI message lock was active
@@ -830,6 +852,9 @@ function broadcastDashboard() {
     focusColor:   focusText?.style.color ?? '',
     activeDrill:  state.activeDrill,
     allIn:        allInBadge && !allInBadge.classList.contains('hidden') ? allInBadge.textContent : null,
+    risk:         state.risk,
+    distances:    state.distances?.threats ?? [],
+    jungle:       state.jungleEstimate,
     alerts:       state.alertLogFull.slice(-40).slice().reverse(),
   })
 }
@@ -1548,6 +1573,56 @@ function checkObjectiveJgProximity(gameTime, unseen) {
     speak(`${state.jungler.champion} unaccounted for, likely near ${w.label}`, false,
       { id: 'jg_near', params: { champ: state.jungler.champion, obj: window.VoiceLines?.objKey(w.label) } })
   }
+}
+
+// ── Threat assessment: risk score, spacing, jungle estimate ─────────────────
+// Pure scoring lives in services/threatAssessment.js. This only feeds it the
+// current poll and renders the result. No cooldowns are read anywhere here:
+// respawn timers are scoreboard facts, and enemy positions are used only on
+// ticks where the API actually reports them (stale last-seen otherwise).
+function updateThreatAssessment(gameTime, me, allPlayers, activePlayer) {
+  if (!me || !window.ThreatAssessment) return
+  const jungle = ThreatAssessment.assessJungle({
+    gameTime, jungler: state.jungler, myPosition: state.myPosition,
+    isARAM: state.isARAM, nextDragonSpawn: state.nextDragonSpawn, nextBaronSpawn: state.nextBaronSpawn,
+  })
+  const dist = ThreatAssessment.assessDistances({
+    me: activePlayer, enemies: allPlayers.filter((p) => p.team && p.team !== me.team),
+    rangeTable: state.rangeTable, lastKnown: state.lastKnownEnemyPos, gameTime,
+  })
+  state.lastKnownEnemyPos = dist.lastKnown
+  const risk = ThreatAssessment.assessRisk({
+    gameTime, me, activePlayer, players: allPlayers,
+    nextDragonSpawn: state.nextDragonSpawn, nextBaronSpawn: state.nextBaronSpawn, jungle,
+  })
+  state.jungleEstimate = jungle
+  state.distances = dist
+  state.risk = risk
+  renderRiskZone(risk)
+  checkDistanceWarnings(dist, gameTime)
+}
+
+function renderRiskZone(risk) {
+  const zone = $('risk-zone'), grade = $('risk-grade'), reason = $('risk-reason')
+  if (!zone || !grade) return
+  zone.classList.remove('risk-safe', 'risk-cautious', 'risk-danger')
+  if (!risk) { grade.textContent = '—'; if (reason) reason.textContent = ''; return }
+  zone.classList.add(risk.grade === 'DANGER' ? 'risk-danger' : risk.grade === 'CAREFUL' ? 'risk-cautious' : 'risk-safe')
+  grade.textContent = risk.dead ? 'DEAD' : `${risk.grade} ${risk.score}`
+  if (reason) reason.textContent = risk.reasons[0] ?? ''
+}
+
+// Warn once when an enemy crosses into range (not every 500ms tick), throttled
+// per champion. Only live positions trigger this — stale last-seen never does.
+function checkDistanceWarnings(dist, gameTime) {
+  const nowInRange = new Set(dist.warnings.map((w) => w.champion))
+  for (const w of dist.warnings) {
+    if (state.threatInRange.has(w.champion)) continue
+    if (gameTime - (state.threatAlertedAt[w.champion] ?? -999) < 20) continue
+    state.threatAlertedAt[w.champion] = gameTime
+    pushAlert(`⚠ ${w.champion} in range (${w.distance}u) — keep ${w.safeDistance}u+`, 'threat', 'warning')
+  }
+  state.threatInRange = nowInRange
 }
 
 // ── Alert system ─────────────────────────────────────────────────────────────
