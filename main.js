@@ -25,6 +25,12 @@ const EnemyCooldowns = require('./src/services/enemyCooldowns')
 const LocalNames = require('./src/services/localNames')
 const UILang = require('./src/services/uiLang')
 const ThreatAssessment = require('./src/services/threatAssessment')
+const {
+  WINDOW_MIN_SIZES,
+  resolveWindowBounds,
+  dragPosition,
+  resizeBoundsFromEdge,
+} = require('./src/services/windowBounds')
 
 let mainWindow
 let notifWindow
@@ -154,11 +160,12 @@ function createBattleLogWindow(tab) {
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
   const w = Math.min(1040, Math.max(760, sw - 60))
   const h = Math.min(1040, Math.max(540, sh - 40))
+  const bounds = resolveStoredBounds('battleLog',
+    { x: Math.floor((sw - w) / 2), y: Math.floor((sh - h) / 2), width: w, height: h },
+    WINDOW_MIN_SIZES.battleLog)
   battleLogWindow = new BrowserWindow({
-    width: w, height: h,
-    minWidth: 660, minHeight: 480,
-    x: Math.floor((sw - w) / 2),
-    y: Math.floor((sh - h) / 2),
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.battleLog.minWidth, minHeight: WINDOW_MIN_SIZES.battleLog.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
@@ -174,6 +181,7 @@ function createBattleLogWindow(tab) {
     },
   })
   battleLogWindow.loadFile(path.join(__dirname, 'src', 'battle-log.html'))
+  trackWindowBounds(battleLogWindow, 'battleLog')
   battleLogWindow.setAlwaysOnTop(true, 'screen-saver')
   { const w = battleLogWindow; battleLogWindow.on('closed', () => { if (battleLogWindow === w) battleLogWindow = null }) }   // a replaced window must not clear its successor
   battleLogWindow.webContents.once('did-finish-load', () => {
@@ -194,16 +202,18 @@ function toggleControlPanel() {
   const [barX, barY] = mainWindow.getPosition()
   const [barW]       = mainWindow.getSize()
   const w = 460, h = 228
+  const bounds = resolveStoredBounds('controlPanel',
+    { x: barX + Math.floor((barW - w) / 2), y: barY + 80, width: w, height: h },
+    WINDOW_MIN_SIZES.controlPanel)
   controlPanelWindow = new BrowserWindow({
-    width: w, height: h,
-    x: barX + Math.floor((barW - w) / 2),
-    y: barY + 80,
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.controlPanel.minWidth, minHeight: WINDOW_MIN_SIZES.controlPanel.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,
     webPreferences: {
@@ -213,6 +223,7 @@ function toggleControlPanel() {
     },
   })
   controlPanelWindow.loadFile(path.join(__dirname, 'src', 'control-panel.html'))
+  trackWindowBounds(controlPanelWindow, 'controlPanel')
   // Use pop-up-menu level — highest always-on-top tier, appears above LoL
   controlPanelWindow.setAlwaysOnTop(true, 'pop-up-menu')
   controlPanelWindow.once('ready-to-show', () => {
@@ -525,17 +536,23 @@ setInterval(() => {
   mainWindow.webContents.send('bar-cursor', inside ? { x: pt.x - b.x, y: pt.y - b.y } : null)
 }, 33)
 
-// Manual drag for the grip handle (the OS drag region can't be used while click-through)
+// Manual drag for the grip handle (the OS drag region can't be used while click-through).
+// Dragging moves the window only: setPosition (never setBounds/setSize), anchored
+// on the position captured at drag-start, and clamped so the bar stays grabbable.
+// The size the drag started with is therefore the size it ends with.
 let barDragOrigin = null
 ipcMain.on('bar-drag-start', (event) => {
   if (!fromMainBar(event)) return
-  const [x, y] = mainWindow.getPosition()
-  barDragOrigin = { x, y }
+  const bounds = mainWindow.getBounds()
+  barDragOrigin = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
 })
 ipcMain.on('bar-drag-move', (event, d) => {
   if (!fromMainBar(event) || !barDragOrigin) return
   if (!Number.isFinite(d?.dx) || !Number.isFinite(d?.dy)) return
-  mainWindow.setPosition(Math.round(barDragOrigin.x + d.dx), Math.round(barDragOrigin.y + d.dy))
+  const wa = workAreaForBounds(barDragOrigin)
+  const next = dragPosition(barDragOrigin, d.dx, d.dy,
+    { width: barDragOrigin.width, height: barDragOrigin.height }, wa)
+  mainWindow.setPosition(next.x, next.y)
 })
 ipcMain.on('bar-drag-end', (event) => {
   if (!fromMainBar(event)) return
@@ -561,16 +578,18 @@ function createAiSetupWindow() {
   }
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
   const w = 580, h = 640
+  const bounds = resolveStoredBounds('aiSetup',
+    { x: Math.floor((sw - w) / 2), y: Math.floor((sh - h) / 2), width: w, height: h },
+    WINDOW_MIN_SIZES.aiSetup)
   aiSetupWindow = new BrowserWindow({
-    width: w, height: h,
-    x: Math.floor((sw - w) / 2),
-    y: Math.floor((sh - h) / 2),
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.aiSetup.minWidth, minHeight: WINDOW_MIN_SIZES.aiSetup.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: false,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,
     webPreferences: {
@@ -580,6 +599,7 @@ function createAiSetupWindow() {
     },
   })
   aiSetupWindow.loadFile(path.join(__dirname, 'src', 'ai-setup.html'))
+  trackWindowBounds(aiSetupWindow, 'aiSetup')
   aiSetupWindow.setAlwaysOnTop(true, 'screen-saver')
   { const w = aiSetupWindow; aiSetupWindow.on('closed', () => { if (aiSetupWindow === w) aiSetupWindow = null }) }   // a replaced window must not clear its successor
 }
@@ -600,16 +620,18 @@ function createInfoWindow() {
   let wa
   try { wa = screen.getDisplayMatching(mainWindow.getBounds()).workArea } catch { wa = screen.getPrimaryDisplay().workArea }
   const w = 430, h = Math.min(780, wa.height - 40)
+  const bounds = resolveStoredBounds('info',
+    { x: wa.x + Math.floor((wa.width - w) / 2), y: wa.y + Math.floor((wa.height - h) / 2), width: w, height: h },
+    WINDOW_MIN_SIZES.info)
   infoWindow = new BrowserWindow({
-    width: w, height: h,
-    x: wa.x + Math.floor((wa.width - w) / 2),
-    y: wa.y + Math.floor((wa.height - h) / 2),
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.info.minWidth, minHeight: WINDOW_MIN_SIZES.info.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: false,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,
     webPreferences: {
@@ -619,6 +641,7 @@ function createInfoWindow() {
     },
   })
   infoWindow.loadFile(path.join(__dirname, 'src', 'info.html'))
+  trackWindowBounds(infoWindow, 'info')
   infoWindow.setAlwaysOnTop(true, 'screen-saver')
   { const w = infoWindow; infoWindow.on('closed', () => { if (infoWindow === w) infoWindow = null }) }   // a replaced window must not clear its successor
 }
@@ -628,10 +651,13 @@ ipcMain.on('toggle-info-window', () => {
   if (infoWindow && !infoWindow.isDestroyed()) infoWindow.close()
   else createInfoWindow()
 })
-// Size a popup window to its content (no scrollbar), centered vertically, capped at the screen
-function fitWindowHeight(win, event, h) {
+// Size a popup window to its content (no scrollbar), centered vertically, capped at the screen.
+// Runs only until a height is stored (first fit, or a user resize via the edge handles),
+// so a restored user size is never overwritten on reopen.
+function fitWindowHeight(win, event, h, key) {
   if (!win || win.isDestroyed() || event.sender !== win.webContents) return
   if (!Number.isFinite(h)) return
+  if (key && Number.isFinite(loadConfig()[`${key}H`])) return
   let wa
   try { wa = screen.getDisplayMatching(win.getBounds()).workArea } catch { wa = screen.getPrimaryDisplay().workArea }
   const nh = Math.max(300, Math.min(Math.ceil(h), wa.height - 40))
@@ -639,8 +665,8 @@ function fitWindowHeight(win, event, h) {
   if (Math.abs(b.height - nh) < 2) return
   win.setBounds({ x: b.x, y: wa.y + Math.floor((wa.height - nh) / 2), width: b.width, height: nh })
 }
-ipcMain.on('info-fit-height', (event, h) => fitWindowHeight(infoWindow, event, h))
-ipcMain.on('ai-setup-fit-height', (event, h) => fitWindowHeight(aiSetupWindow, event, h))
+ipcMain.on('info-fit-height', (event, h) => fitWindowHeight(infoWindow, event, h, 'info'))
+ipcMain.on('ai-setup-fit-height', (event, h) => fitWindowHeight(aiSetupWindow, event, h, 'aiSetup'))
 ipcMain.on('close-info-window', () => { if (infoWindow && !infoWindow.isDestroyed()) infoWindow.close() })
 
 ipcMain.handle('get-ai-status', () => {
@@ -751,16 +777,18 @@ function createRecentGamesWindow() {
   }
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
   const w = 400, h = 280
+  const bounds = resolveStoredBounds('recentGames',
+    { x: Math.floor((sw - w) / 2), y: Math.floor((sh - h) / 2), width: w, height: h },
+    WINDOW_MIN_SIZES.recentGames)
   recentGamesWindow = new BrowserWindow({
-    width: w, height: h,
-    x: Math.floor((sw - w) / 2),
-    y: Math.floor((sh - h) / 2),
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.recentGames.minWidth, minHeight: WINDOW_MIN_SIZES.recentGames.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: false,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,
     webPreferences: {
@@ -770,6 +798,7 @@ function createRecentGamesWindow() {
     },
   })
   recentGamesWindow.loadFile(path.join(__dirname, 'src', 'recent-games.html'))
+  trackWindowBounds(recentGamesWindow, 'recentGames')
   recentGamesWindow.setAlwaysOnTop(true, 'screen-saver')
   { const w = recentGamesWindow; recentGamesWindow.on('closed', () => { if (recentGamesWindow === w) recentGamesWindow = null }) }   // a replaced window must not clear its successor
   recentGamesWindow.webContents.once('did-finish-load', () => {
@@ -896,6 +925,81 @@ function saveConfig(patch) {
     try { fs.writeFileSync(configPath, toWrite) } catch {}
   }
 }
+
+// ── Window bounds: restore, persist, clamp ───────────────────────────────────
+// Every user-resizable window stores {key}X/Y/W/H in the config (champ select
+// keeps its historical csBarX/csBarY keys, +csBarW/H). Restoring clamps size
+// to the window's minimum and keeps at least 80×40 px on screen, so a saved
+// position from a disconnected display or a different DPI never strands it.
+function workAreaForBounds(bounds) {
+  try {
+    if (bounds) return screen.getDisplayMatching(bounds).workArea
+  } catch {}
+  return screen.getPrimaryDisplay().workArea
+}
+
+function resolveStoredBounds(key, fallback, min, keys) {
+  const cfg = loadConfig()
+  const k = keys || { x: `${key}X`, y: `${key}Y`, w: `${key}W`, h: `${key}H` }
+  const saved = { x: cfg[k.x], y: cfg[k.y], width: cfg[k.w], height: cfg[k.h] }
+  const wa = workAreaForBounds(
+    Number.isFinite(saved.x) && Number.isFinite(saved.y)
+      ? { x: saved.x, y: saved.y, width: saved.width || fallback.width, height: saved.height || fallback.height }
+      : null,
+  )
+  return resolveWindowBounds(saved, fallback, wa, min)
+}
+
+function saveWindowBoundsNow(win, keys) {
+  if (!win || win.isDestroyed()) return
+  try {
+    const b = win.getBounds()
+    saveConfig({ [keys.x]: b.x, [keys.y]: b.y, [keys.w]: b.width, [keys.h]: b.height })
+  } catch {}
+}
+
+// Persist position+size on move/resize (debounced — a drag fires many events).
+// Flushes on 'close', before the window is destroyed.
+function trackWindowBounds(win, key, keys) {
+  if (!win) return
+  const k = keys || { x: `${key}X`, y: `${key}Y`, w: `${key}W`, h: `${key}H` }
+  win.__boundsKeys = k
+  const schedule = () => {
+    clearTimeout(win.__boundsSaveTimer)
+    win.__boundsSaveTimer = setTimeout(() => saveWindowBoundsNow(win, k), 150)
+  }
+  win.on('moved', schedule)
+  win.on('resized', schedule)
+  win.on('close', () => { clearTimeout(win.__boundsSaveTimer); saveWindowBoundsNow(win, k) })
+}
+
+// Frameless edge/corner resize: the renderers' resize handles (src/window-resize.js)
+// report pointer screen coordinates; the opposite edge stays anchored here and
+// the result is applied with one setBounds call (size + position together).
+let resizeSession = null
+ipcMain.on('window-resize-start', (event, edge, startX, startY) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win || win.isDestroyed() || !win.isResizable() || typeof edge !== 'string' || !edge) return
+  if (!Number.isFinite(startX) || !Number.isFinite(startY)) return
+  resizeSession = { win, edge, startX, startY, bounds: win.getBounds(), wa: workAreaForBounds(win.getBounds()) }
+})
+ipcMain.on('window-resize-move', (event, x, y) => {
+  if (!resizeSession || resizeSession.win !== BrowserWindow.fromWebContents(event.sender)) return
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return
+  const { win, edge, startX, startY, bounds, wa } = resizeSession
+  const [minWidth, minHeight] = win.getMinimumSize()
+  const next = resizeBoundsFromEdge(bounds, edge, x - startX, y - startY,
+    { minWidth: Math.max(1, minWidth), minHeight: Math.max(1, minHeight) }, wa)
+  if (next.x !== bounds.x || next.y !== bounds.y || next.width !== bounds.width || next.height !== bounds.height) {
+    win.setBounds(next)   // session.bounds stays the drag-start rect: deltas are always total
+  }
+})
+ipcMain.on('window-resize-end', (event) => {
+  if (!resizeSession || resizeSession.win !== BrowserWindow.fromWebContents(event.sender)) return
+  const win = resizeSession.win
+  resizeSession = null
+  saveWindowBoundsNow(win, win.__boundsKeys) // explicit flush; debounced save also fires
+})
 
 function initAI(cfg) {
   anthropicApiKey = cfg.apiKey?.trim() || null
@@ -1706,19 +1810,21 @@ async function fetchChampionKit(displayName) {
 // ── Champ select window ───────────────────────────────────────────────────────
 function createChampSelectWindow() {
   if (champSelectWindow && !champSelectWindow.isDestroyed()) return
-  const cfg = loadConfig()
   const { width: sw } = screen.getPrimaryDisplay().workAreaSize
   const w = 760, h = 415
+  const bounds = resolveStoredBounds('champSelect',
+    { x: Math.floor((sw - w) / 2), y: 90, width: w, height: h },
+    WINDOW_MIN_SIZES.champSelect,
+    { x: 'csBarX', y: 'csBarY', w: 'csBarW', h: 'csBarH' })
   champSelectWindow = new BrowserWindow({
-    width: w, height: h,
-    x: cfg.csBarX ?? Math.floor((sw - w) / 2),
-    y: cfg.csBarY ?? 90,
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.champSelect.minWidth, minHeight: WINDOW_MIN_SIZES.champSelect.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,
     webPreferences: {
@@ -1730,12 +1836,8 @@ function createChampSelectWindow() {
   champSelectWindow.loadFile(path.join(__dirname, 'src', 'champ-select.html'))
   champSelectWindow.setAlwaysOnTop(true, 'screen-saver')
   { const w = champSelectWindow; champSelectWindow.on('closed', () => { if (champSelectWindow === w) champSelectWindow = null }) }   // a replaced window must not clear its successor
-  champSelectWindow.on('moved', () => {
-    if (champSelectWindow && !champSelectWindow.isDestroyed()) {
-      const [x, y] = champSelectWindow.getPosition()
-      saveConfig({ csBarX: x, csBarY: y })
-    }
-  })
+  trackWindowBounds(champSelectWindow, 'champSelect',
+    { x: 'csBarX', y: 'csBarY', w: 'csBarW', h: 'csBarH' })
 }
 
 const loudChampWarned = new Set()   // champions already warned about in this draft
@@ -1753,19 +1855,20 @@ let gameScoutWindow = null
 
 function createGameScoutWindow() {
   if (gameScoutWindow && !gameScoutWindow.isDestroyed()) { gameScoutWindow.focus(); return }
-  const cfg = loadConfig()
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
   const w = 920, h = 620
+  const bounds = resolveStoredBounds('gameScout',
+    { x: Math.floor((sw - w) / 2), y: Math.floor((sh - h) / 2), width: w, height: h },
+    WINDOW_MIN_SIZES.gameScout)
   gameScoutWindow = new BrowserWindow({
-    width: w, height: h,
-    x: cfg.scoutX ?? Math.floor((sw - w) / 2),
-    y: cfg.scoutY ?? Math.floor((sh - h) / 2),
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.gameScout.minWidth, minHeight: WINDOW_MIN_SIZES.gameScout.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,
     webPreferences: {
@@ -1776,12 +1879,7 @@ function createGameScoutWindow() {
   })
   gameScoutWindow.loadFile(path.join(__dirname, 'src', 'game-scout.html'))
   gameScoutWindow.setAlwaysOnTop(true, 'screen-saver')
-  gameScoutWindow.on('moved', () => {
-    if (gameScoutWindow && !gameScoutWindow.isDestroyed()) {
-      const [x, y] = gameScoutWindow.getPosition()
-      saveConfig({ scoutX: x, scoutY: y })
-    }
-  })
+  trackWindowBounds(gameScoutWindow, 'gameScout')
   { const w = gameScoutWindow; gameScoutWindow.on('closed', () => { if (gameScoutWindow === w) gameScoutWindow = null }) }   // a replaced window must not clear its successor
   gameScoutWindow.webContents.once('did-finish-load', () => {
     if (scoutPlayers.length) sendScoutData()
@@ -1816,14 +1914,13 @@ let lastDashboardPayload = null
 
 function createDashboardWindow() {
   if (dashboardWindow && !dashboardWindow.isDestroyed()) { dashboardWindow.focus(); return }
-  const cfg = loadConfig()
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = cfg.dashboardW ?? 420, h = cfg.dashboardH ?? 560
+  const bounds = resolveStoredBounds('dashboard',
+    { x: Math.floor((sw - 420) / 2), y: Math.floor((sh - 560) / 2), width: 420, height: 560 },
+    WINDOW_MIN_SIZES.dashboard)
   dashboardWindow = new BrowserWindow({
-    width: w, height: h,
-    minWidth: 280, minHeight: 320,
-    x: cfg.dashboardX ?? Math.floor((sw - w) / 2),
-    y: cfg.dashboardY ?? Math.floor((sh - h) / 2),
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.dashboard.minWidth, minHeight: WINDOW_MIN_SIZES.dashboard.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
@@ -1840,19 +1937,7 @@ function createDashboardWindow() {
   })
   dashboardWindow.loadFile(path.join(__dirname, 'src', 'dashboard.html'))
   dashboardWindow.setAlwaysOnTop(true, 'screen-saver')
-
-  const savePosition = () => {
-    if (!dashboardWindow || dashboardWindow.isDestroyed()) return
-    const [x, y] = dashboardWindow.getPosition()
-    saveConfig({ dashboardX: x, dashboardY: y })
-  }
-  const saveSize = () => {
-    if (!dashboardWindow || dashboardWindow.isDestroyed()) return
-    const [width, height] = dashboardWindow.getSize()
-    saveConfig({ dashboardW: width, dashboardH: height })
-  }
-  dashboardWindow.on('moved', savePosition)
-  dashboardWindow.on('resized', saveSize)   // once per resize, not every step
+  trackWindowBounds(dashboardWindow, 'dashboard')
   { const w = dashboardWindow; dashboardWindow.on('closed', () => { if (dashboardWindow === w) dashboardWindow = null }) }   // a replaced window must not clear its successor
   dashboardWindow.webContents.once('did-finish-load', () => {
     if (lastDashboardPayload) dashboardWindow.webContents.send('dashboard-data', lastDashboardPayload)
@@ -1880,11 +1965,12 @@ function createPostGameWindow(data) {
   const deathCount = Array.isArray(data?.deathLog) ? data.deathLog.length : 0
   const targetH = deathCount > 0 ? (415 + Math.min(deathCount, 12) * 37) : 370
   const w = 880, h = Math.min(targetH, Math.max(480, sh - 60))
+  const bounds = resolveStoredBounds('postGame',
+    { x: Math.floor((sw - w) / 2), y: Math.floor((sh - h) / 2), width: w, height: h },
+    WINDOW_MIN_SIZES.postGame)
   postGameWindow = new BrowserWindow({
-    width: w, height: h,
-    minWidth: 740, minHeight: 360,
-    x: Math.floor((sw - w) / 2),
-    y: Math.floor((sh - h) / 2),
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.postGame.minWidth, minHeight: WINDOW_MIN_SIZES.postGame.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
@@ -1900,6 +1986,7 @@ function createPostGameWindow(data) {
     },
   })
   postGameWindow.loadFile(path.join(__dirname, 'src', 'post-game.html'))
+  trackWindowBounds(postGameWindow, 'postGame')
   postGameWindow.setAlwaysOnTop(true, 'screen-saver')
   { const w = postGameWindow; postGameWindow.on('closed', () => { if (postGameWindow === w) postGameWindow = null }) }   // a replaced window must not clear its successor
   const drillToGrade = data?.activeDrill || selectActiveHabitDrill(loadBattleLog(), loadHistory())
@@ -2066,17 +2153,18 @@ function createWindow() {
 
   initAI(cfg)
 
+  const bounds = resolveStoredBounds('bar',
+    { x: Math.floor((screenWidth - 960) / 2), y: 8, width: 960, height: 72 },
+    WINDOW_MIN_SIZES.main)
   mainWindow = new BrowserWindow({
-    width: 960,
-    height: 72,
-    x: cfg.barX ?? Math.floor((screenWidth - 960) / 2),
-    y: cfg.barY ?? 8,
+    ...bounds,
+    minWidth: WINDOW_MIN_SIZES.main.minWidth, minHeight: WINDOW_MIN_SIZES.main.minHeight,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: false,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     title: 'Rift SensAI',
     webPreferences: {
@@ -2091,12 +2179,7 @@ function createWindow() {
 
   createNotifWindow()
 
-  mainWindow.on('moved', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      const [x, y] = mainWindow.getPosition()
-      saveConfig({ barX: x, barY: y })
-    }
-  })
+  trackWindowBounds(mainWindow, 'bar')
   { const w = mainWindow; mainWindow.on('closed', () => { if (mainWindow === w) mainWindow = null }) }   // a replaced window must not clear its successor
 
   startPolling()
@@ -2503,6 +2586,7 @@ ipcMain.on('toggle-battle-log', (_, tab) => {
 ipcMain.on('close-battle-log', () => { if (battleLogWindow && !battleLogWindow.isDestroyed()) battleLogWindow.close() })
 ipcMain.on('fit-battle-log-height', (_, desiredH) => {
   if (!battleLogWindow || battleLogWindow.isDestroyed()) return
+  if (Number.isFinite(loadConfig().battleLogH)) return   // restored / user-resized height wins
   const want = Math.ceil(Number(desiredH) || 0)
   if (want < 400) return
   const bounds = battleLogWindow.getBounds()

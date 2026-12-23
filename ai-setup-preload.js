@@ -11,4 +11,7 @@ contextBridge.exposeInMainWorld('aiSetup', {
   openUrl:     (url)           => ipcRenderer.send('open-url', url),
   getRiotStatus:  ()                   => ipcRenderer.invoke('get-riot-status'),
   saveRiotKey:    (key, region)        => ipcRenderer.invoke('save-riot-api-key', key, region),
+  windowResizeStart: (edge, x, y) => ipcRenderer.send('window-resize-start', edge, x, y),
+  windowResizeMove:  (x, y)       => ipcRenderer.send('window-resize-move', x, y),
+  windowResizeEnd:   ()           => ipcRenderer.send('window-resize-end'),
 })

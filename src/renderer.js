@@ -358,7 +358,7 @@ window.lolCoach.onOverlayPrefs?.(applyBarPrefs)
 window.lolCoach.getOverlayState?.().then(applyBarPrefs).catch(() => {})
 
 // ── Click-through: clicks pass to the game except over bar controls ──────────
-const INTERACTIVE_SEL = 'button, input, #drag-grip, #ctrl-tab'
+const INTERACTIVE_SEL = 'button, input, #drag-grip, #ctrl-tab, [data-resize-handle]'
 let barIgnoring = null
 function setBarIgnoring(v) {
   if (barIgnoring === v) return
@@ -411,10 +411,15 @@ function setCollapsed(on) {
 }
 setCollapsed(localStorage.getItem('barCollapsed') === '1')
 
-// Manual drag via the grip (OS drag regions don't work while click-through)
+// Manual drag via the grip (OS drag regions don't work while click-through).
+// The grip is a move handle only: dragging sends position deltas and the main
+// process moves the window without ever touching its size. A plain press must
+// not resize anything either — collapse/expand is a double-click on the grip,
+// so pressing to move and releasing without travelling cannot grow the bar.
 let dragging = false
 let dragEndFn = null
 let lastDragMove = 0
+let lastGripClickAt = 0
 function forceEndDrag() { if (dragEndFn) dragEndFn(false) }
 $('drag-grip').addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
@@ -427,7 +432,7 @@ $('drag-grip').addEventListener('mousedown', (e) => {
   const move = (ev) => {
     if (ev.buttons === 0) return end(true)   // button released outside the window: finish the drag
     lastDragMove = Date.now()
-    if (Math.abs(ev.screenX - sx) + Math.abs(ev.screenY - sy) > 4) moved = true
+    if (window.WindowBounds?.isDragMovement(ev.screenX - sx, ev.screenY - sy)) moved = true
     if (moved) window.lolCoach.barDragMove(ev.screenX - sx, ev.screenY - sy)
   }
   const up = () => end(true)
@@ -439,7 +444,15 @@ $('drag-grip').addEventListener('mousedown', (e) => {
     document.removeEventListener('mousemove', move)
     document.removeEventListener('mouseup', up)
     window.removeEventListener('blur', up)
-    if (clean && !moved) setCollapsed(!document.body.classList.contains('collapsed')) // a click (no drag) collapses/expands
+    if (clean && !moved) {
+      const now = Date.now()
+      if (window.WindowBounds?.isDoubleRelease(lastGripClickAt, now)) {
+        lastGripClickAt = 0
+        setCollapsed(!document.body.classList.contains('collapsed')) // double-click collapses/expands
+      } else {
+        lastGripClickAt = now
+      }
+    }
     barIgnoring = null                         // re-evaluate what is under the cursor
   }
   dragEndFn = end

@@ -330,14 +330,14 @@ body {
   background: linear-gradient(180deg, rgba(243,198,111,0.30), rgba(201,151,58,0.22));
   border-right: 1px solid rgba(243,198,111,0.35);
   border-top-left-radius: 6px; border-bottom-left-radius: 6px;
-  transition: background 0.15s, width 0.15s;
+  transition: background 0.15s;
 }
 #drag-grip::before, #drag-grip::after {
   content: ''; width: 10px; height: 18px;
   background-image: radial-gradient(circle, rgba(243,198,111,0.85) 1.5px, transparent 2px);
   background-size: 5px 6px;
 }
-#drag-grip:hover { background: linear-gradient(180deg, #f3c66f, #c9973a); width: 24px; }
+#drag-grip:hover { background: linear-gradient(180deg, #f3c66f, #c9973a); }
 #drag-grip:hover::before, #drag-grip:hover::after { background-image: radial-gradient(circle, #2a1d05 1.5px, transparent 2px); }
 #drag-grip:active { cursor: grabbing; filter: brightness(0.9); }
 body.clickthrough #drag-grip { display: flex; }

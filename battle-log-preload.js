@@ -13,4 +13,7 @@ contextBridge.exposeInMainWorld('battleLog', {
   swapRecommended:    (payload) => ipcRenderer.invoke('ai-trends-swap', payload),
   resetSkippedRecs:   ()        => ipcRenderer.invoke('ai-trends-reset-skipped'),
   fitHeight:          (height)  => ipcRenderer.send('fit-battle-log-height', height),
+  windowResizeStart: (edge, x, y) => ipcRenderer.send('window-resize-start', edge, x, y),
+  windowResizeMove:  (x, y)       => ipcRenderer.send('window-resize-move', x, y),
+  windowResizeEnd:   ()           => ipcRenderer.send('window-resize-end'),
 })

@@ -30,8 +30,8 @@
 
     // In-game bar (index.html / renderer.js)
     'bar.dragGrip': 'Grab here to move the bar',
-    'bar.dragExpand': 'Click to expand the bar · drag to move',
-    'bar.dragCollapse': 'Drag to move · click to collapse the bar',
+    'bar.dragExpand': 'Double-click to expand the bar · drag to move',
+    'bar.dragCollapse': 'Drag to move · double-click to collapse the bar',
     'bar.trendsTitle': 'Trends: your habits across recent games (Battle Log)',
     'bar.dashboardTitle': 'Open Dashboard: resizable, place it anywhere (e.g. a second monitor)',
     'bar.settingsTitle': 'Settings: bar options, opacity, voice, presets',
@@ -443,8 +443,8 @@
     'common.noResult': '결과 없음', 'common.win': '승리', 'common.loss': '패배',
 
     'bar.dragGrip': '여기를 잡아 바를 이동하세요',
-    'bar.dragExpand': '클릭하여 바 펼치기 · 드래그하여 이동',
-    'bar.dragCollapse': '드래그하여 이동 · 클릭하여 바 접기',
+    'bar.dragExpand': '두 번 클릭하여 바 펼치기 · 드래그하여 이동',
+    'bar.dragCollapse': '드래그하여 이동 · 두 번 클릭하여 바 접기',
     'bar.trendsTitle': '트렌드: 최근 게임 습관 모아보기 (배틀 로그)',
     'bar.dashboardTitle': '대시보드 열기: 크기 조절 가능, 원하는 위치에 배치 (예: 보조 모니터)',
     'bar.settingsTitle': '설정: 바 옵션, 투명도, 음성, 프리셋',

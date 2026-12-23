@@ -9,4 +9,7 @@ contextBridge.exposeInMainWorld('postGame', {
   saveLog:         (entry) => ipcRenderer.send('save-battle-log', entry),
   updateDeathTags: (payload) => ipcRenderer.invoke('update-death-tags', payload),
   openCoffee:      () => ipcRenderer.send('open-coffee'),
+  windowResizeStart: (edge, x, y) => ipcRenderer.send('window-resize-start', edge, x, y),
+  windowResizeMove:  (x, y)       => ipcRenderer.send('window-resize-move', x, y),
+  windowResizeEnd:   ()           => ipcRenderer.send('window-resize-end'),
 })

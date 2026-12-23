@@ -9,4 +9,7 @@ contextBridge.exposeInMainWorld('cs', {
   aiRecommend:   (prompt) => ipcRenderer.invoke('ai-champ-select', prompt),
   getChampPool:  () => ipcRenderer.invoke('get-champ-pool'),
   saveChampPool: (payload) => ipcRenderer.invoke('save-champ-pool', payload),
+  windowResizeStart: (edge, x, y) => ipcRenderer.send('window-resize-start', edge, x, y),
+  windowResizeMove:  (x, y)       => ipcRenderer.send('window-resize-move', x, y),
+  windowResizeEnd:   ()           => ipcRenderer.send('window-resize-end'),
 })

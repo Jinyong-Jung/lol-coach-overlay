@@ -1,0 +1,36 @@
+/* Frameless resize handles (src/window-resize.js). Fixed to the viewport, so
+   they track the window edge regardless of page layout. Invisible until hover;
+   the OS border alone is unreliable on transparent frameless windows. */
+.window-resize-handle {
+  position: fixed;
+  z-index: 10000;
+  background: transparent;
+  -webkit-app-region: no-drag;
+  touch-action: none;
+}
+.window-resize-handle[data-edge="n"],
+.window-resize-handle[data-edge="s"] {
+  left: 10px; right: 10px; height: 8px;
+}
+.window-resize-handle[data-edge="n"] { top: 0; cursor: ns-resize; }
+.window-resize-handle[data-edge="s"] { bottom: 0; cursor: ns-resize; }
+.window-resize-handle[data-edge="e"],
+.window-resize-handle[data-edge="w"] {
+  top: 10px; bottom: 10px; width: 8px;
+}
+.window-resize-handle[data-edge="e"] { right: 0; cursor: ew-resize; }
+.window-resize-handle[data-edge="w"] { left: 0; cursor: ew-resize; }
+.window-resize-handle[data-edge="nw"],
+.window-resize-handle[data-edge="ne"],
+.window-resize-handle[data-edge="sw"],
+.window-resize-handle[data-edge="se"] {
+  width: 14px; height: 14px;
+}
+.window-resize-handle[data-edge="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.window-resize-handle[data-edge="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.window-resize-handle[data-edge="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+.window-resize-handle[data-edge="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.window-resize-handle:hover {
+  background: rgba(243, 198, 111, 0.25);
+  outline: 1px solid rgba(243, 198, 111, 0.55);
+}

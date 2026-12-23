@@ -23,4 +23,7 @@ contextBridge.exposeInMainWorld('infoWindow', {
   onOverlayPrefs:     (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
   getIntelStats:      () => ipcRenderer.invoke('get-intel-stats'),
   cycleLearningMode:  () => ipcRenderer.invoke('cycle-learning-mode'),
+  windowResizeStart: (edge, x, y) => ipcRenderer.send('window-resize-start', edge, x, y),
+  windowResizeMove:  (x, y)       => ipcRenderer.send('window-resize-move', x, y),
+  windowResizeEnd:   ()           => ipcRenderer.send('window-resize-end'),
 })

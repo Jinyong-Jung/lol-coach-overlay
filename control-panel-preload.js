@@ -16,4 +16,7 @@ contextBridge.exposeInMainWorld('ctrl', {
   closeApp:           ()      => ipcRenderer.send('close-window'),
   close:              ()      => ipcRenderer.send('close-control-panel'),
   onStateChange:      (cb)    => ipcRenderer.on('overlay-state', (_, s) => cb(s)),
+  windowResizeStart: (edge, x, y) => ipcRenderer.send('window-resize-start', edge, x, y),
+  windowResizeMove:  (x, y)       => ipcRenderer.send('window-resize-move', x, y),
+  windowResizeEnd:   ()           => ipcRenderer.send('window-resize-end'),
 })

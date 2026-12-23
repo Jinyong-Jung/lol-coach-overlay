@@ -50,4 +50,7 @@ contextBridge.exposeInMainWorld('lolCoach', {
   onFinalEvents:       (cb)    => ipcRenderer.on('final-events', (_, data) => cb(data)),
   toggleDashboard:     ()       => ipcRenderer.send('toggle-dashboard'),
   sendDashboardUpdate: (payload) => ipcRenderer.send('dashboard-update', payload),
+  windowResizeStart: (edge, x, y) => ipcRenderer.send('window-resize-start', edge, x, y),
+  windowResizeMove:  (x, y)       => ipcRenderer.send('window-resize-move', x, y),
+  windowResizeEnd:   ()           => ipcRenderer.send('window-resize-end'),
 })
